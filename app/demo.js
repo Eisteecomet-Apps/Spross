@@ -47,7 +47,7 @@
     }
     return o;
   }
-  /* wie server/01_verlauf.sql */
+  /* wie spross_history in supabase/migrations */
   function history(before) {
     const ls = DB.spross_logs.filter((l) => visible('spross_logs', l) && +new Date(l.logged_at) < +new Date(before));
     const day = (x) => new Date(x).toLocaleDateString('sv-SE'), days = {}, kinds = {}, g = {};

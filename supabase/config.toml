@@ -1,0 +1,5 @@
+project_id = "spross"
+
+[functions.spross-push]
+# Die Funktion prüft selbst, wer anfragt: Der Service Worker und der Zeitplan haben keine Anmeldung.
+verify_jwt = false

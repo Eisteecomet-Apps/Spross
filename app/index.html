@@ -175,7 +175,8 @@ summary::-webkit-details-marker{display:none}
 .pcard .meta{color:var(--muted);font-size:.82rem;font-weight:700}
 .pcard .actions{display:flex;gap:8px;margin-top:12px}
 .pcard .actions .btn{flex:1;min-height:46px;padding:10px;font-size:.9rem}
-.fruit-dot{width:22px;height:22px;border-radius:50%;flex:0 0 22px;box-shadow:inset -3px -3px 0 rgba(0,0,0,.12)}
+.fruit-ic{flex:0 0 auto;display:block;overflow:visible}
+.jar .fruit-ic{margin:0 auto}
 
 /* Garden */
 .stats{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
@@ -230,6 +231,8 @@ button[disabled]{opacity:.6;pointer-events:none}
 .type b{display:block}
 .type small{color:var(--muted);font-weight:600;font-size:.82rem}
 .emojis{display:flex;flex-wrap:wrap;gap:6px}
+#ed-fruit{display:grid;grid-template-columns:repeat(8,1fr);gap:4px}
+#ed-fruit button{width:auto}
 .emojis button{width:42px;height:42px;border-radius:12px;background:var(--card);font-size:1.35rem;border:2px solid transparent}
 .emojis button.on{border-color:var(--green);background:var(--green-l)}
 .pills{display:flex;flex-wrap:wrap;gap:6px}
@@ -553,7 +556,44 @@ function mixHex(a, b, t) {
   const pa = a.match(/\w\w/g).map((h) => parseInt(h, 16)), pb = b.match(/\w\w/g).map((h) => parseInt(h, 16));
   return '#' + pa.map((v, i) => Math.round(v + (pb[i] - v) * t).toString(16).padStart(2, '0')).join('');
 }
-function fruitColor(r) { return r < .5 ? mixHex('8bc34a', 'f2b84b', r * 2) : mixHex('f2b84b', 'e0533c', (r - .5) * 2); }
+/* Früchte: jedes Projekt hat eine eigene. d zeichnet sie im Kreis mit Radius 10 um 0/0, c ist die Farbe */
+const FRUITS = {
+  apfel: { e: '🍎', n: 'Apfel', c: 'e0463a', d: (c) => `<path d="M0 -6.5 C 3 -10.5 10 -9 10 -1.5 C 10 5 6 10 2.6 10 C 1.2 10 1 9.4 0 9.4 C -1 9.4 -1.2 10 -2.6 10 C -6 10 -10 5 -10 -1.5 C -10 -9 -3 -10.5 0 -6.5Z" fill="${c}"/>` },
+  orange: { e: '🍊', n: 'Orange', c: 'f28c1e', d: (c) => `<circle r="9.6" fill="${c}"/><g stroke="none" fill="rgba(120,50,0,.22)"><circle cx="3" cy="3" r=".8"/><circle cx="-2" cy="5" r=".8"/><circle cx="5" cy="-1.5" r=".8"/><circle cx="0" cy="0" r=".8"/></g>` },
+  birne: { e: '🍐', n: 'Birne', c: 'c9cf3a', d: (c) => `<path d="M0 -10.5 C 3.6 -10.5 4 -6.5 4.8 -3.5 C 5.8 -.5 9.2 1 9.2 5 C 9.2 9 5.4 11 0 11 C -5.4 11 -9.2 9 -9.2 5 C -9.2 1 -5.8 -.5 -4.8 -3.5 C -4 -6.5 -3.6 -10.5 0 -10.5Z" fill="${c}"/>` },
+  kirsche: { e: '🍒', n: 'Kirsche', c: 'c4152f', stem: '<path d="M0 -11 Q -5 -6 -5 0 M0 -11 Q 5 -5 5.5 2" stroke="#5a7d2c" stroke-width="1.5" fill="none"/>', d: (c) => `<circle cx="-5" cy="3.6" r="5.4" fill="${c}"/><circle cx="5.6" cy="5.4" r="5.4" fill="${c}"/>` },
+  zitrone: { e: '🍋', n: 'Zitrone', c: 'fbd928', d: (c) => `<path d="M0 -11 C 1.6 -11 1.6 -9.2 3 -8.6 C 7 -7 8.4 -3.6 8.4 0 C 8.4 3.6 7 7 3 8.6 C 1.6 9.2 1.6 11 0 11 C -1.6 11 -1.6 9.2 -3 8.6 C -7 7 -8.4 3.6 -8.4 0 C -8.4 -3.6 -7 -7 -3 -8.6 C -1.6 -9.2 -1.6 -11 0 -11Z" fill="${c}"/>` },
+  blaubeere: { e: '🫐', n: 'Blaubeere', c: '4a64b8', d: (c) => `<circle r="9.2" fill="${c}"/><path d="M0 1 L1.5 3.6 4.4 3.2 2.8 5.7 4.2 8.2 1.3 7.7 0 10 -1.3 7.7 -4.2 8.2 -2.8 5.7 -4.4 3.2 -1.5 3.6Z" transform="translate(0 -3)" stroke="none" fill="rgba(15,20,60,.5)"/>` },
+  pfirsich: { e: '🍑', n: 'Pfirsich', c: 'f9a77c', d: (c) => `<path d="M0 -7.5 C 3 -10.5 10 -8.5 10 -.5 C 10 6 5 9 0 10.5 C -5 9 -10 6 -10 -.5 C -10 -8.5 -3 -10.5 0 -7.5Z" fill="${c}"/><path d="M0 -7.5 C 3.4 -3 3 4 0 10" stroke="rgba(190,60,50,.5)" stroke-width="1.4" fill="none"/>` },
+  erdbeere: { e: '🍓', n: 'Erdbeere', c: 'e8283c', d: (c) => `<path d="M0 -7 C 5 -9.5 10 -7 9.2 -1.5 C 8.4 4 4 9 0 11 C -4 9 -8.4 4 -9.2 -1.5 C -10 -7 -5 -9.5 0 -7Z" fill="${c}"/><g stroke="none" fill="#ffe08a"><ellipse cx="-4.4" cy="-1.5" rx=".8" ry="1.1"/><ellipse cx="0" cy="-.5" rx=".8" ry="1.1"/><ellipse cx="4.4" cy="-1.5" rx=".8" ry="1.1"/><ellipse cx="-2.4" cy="3.4" rx=".8" ry="1.1"/><ellipse cx="2.4" cy="3.4" rx=".8" ry="1.1"/></g><path d="M0 -6 L-6 -5 L-3.6 -8 L-5 -10.5 L-1.4 -9.4 L0 -11.5 L1.4 -9.4 L5 -10.5 L3.6 -8 L6 -5Z" stroke="none" fill="#4c8f34"/>` }
+};
+const FKEYS = Object.keys(FRUITS);
+const byAge = (a, b) => new Date(a.created_at) - new Date(b.created_at) || (a.id < b.id ? -1 : 1);
+/* Ohne eigene Wahl bekommen die Projekte der Reihe nach verschiedene Früchte */
+function fruitOf(it) {
+  if (FRUITS[it.fruit]) return it.fruit;
+  return FKEYS[Math.max(0, items.filter((i) => i.kind === 'projekt').sort(byAge).findIndex((i) => i.id === it.id)) % FKEYS.length];
+}
+/* Vorschlag für ein neues Projekt: die Frucht, die es bisher am seltensten gibt */
+function nextFruit() {
+  const n = Object.fromEntries(FKEYS.map((k) => [k, 0]));
+  items.filter((i) => i.kind === 'projekt').forEach((i) => n[fruitOf(i)]++);
+  return FKEYS.reduce((a, b) => (n[b] < n[a] ? b : a));
+}
+/* Grün und klein am Anfang, reif in voller Farbe, fertig mit goldenem Glanz */
+function fruitG(k, ripe, x, y, r, gold) {
+  // Rötliches über Gelb, sonst sähe es auf halbem Weg braun und faul aus
+  const f = FRUITS[k], red = !['birne', 'zitrone', 'blaubeere'].includes(k);
+  const c = !red ? mixHex('8bc34a', f.c, ripe) : ripe < .5 ? mixHex('8bc34a', 'f2c14b', ripe * 2) : mixHex('f2c14b', f.c, (ripe - .5) * 2);
+  const star = (sx, sy, z) => `<path d="M0 -4 L1 -1 L4 0 L1 1 L0 4 L-1 1 L-4 0 L-1 -1Z" fill="#fff3b8" stroke="#e0a21c" stroke-width=".5" transform="translate(${sx} ${sy}) scale(${z})"/>`;
+  return `<g data-fruit="${k}"${gold ? ' data-gold' : ''} transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${(r / 10).toFixed(3)})">`
+    + (gold ? '<circle r="17" fill="#ffd34d" opacity=".28"/><circle r="13.5" fill="#ffd34d" opacity=".5"/>' : '')
+    + (f.stem || '<path d="M0 -13 L0 -6" stroke="#5b3a1e" stroke-width="2" stroke-linecap="round"/>')
+    + `<g stroke="${gold ? '#e0a21c' : 'rgba(0,0,0,.18)'}" stroke-width="${gold ? 1.6 : 1}">${f.d(c)}</g>`
+    + (k === 'kirsche' ? '<circle cx="-6.8" cy="1.8" r="1.4" fill="rgba(255,255,255,.6)"/><circle cx="3.8" cy="3.6" r="1.4" fill="rgba(255,255,255,.6)"/>' : '<ellipse cx="-4" cy="-3" rx="1.8" ry="2.6" fill="rgba(255,255,255,.5)" transform="rotate(25 -4 -3)"/>')
+    + (gold ? star(9, -8, 1.3) + star(-10, 6, .9) : '') + '</g>';
+}
+const fruitIcon = (it, size = 26) => `<svg class="fruit-ic" width="${size}" height="${size}" viewBox="-15 -15 30 30" aria-hidden="true">${fruitG(fruitOf(it), it.status === 'fertig' ? 1 : projRipe(it), 0, 1, 10, it.status === 'fertig')}</svg>`;
 
 function plantSVG({ p, fresh, fruits, butterfly }) {
   const cx = 120, baseY = 204, wilt = 1 - fresh;
@@ -622,15 +662,16 @@ function plantSVG({ p, fresh, fruits, butterfly }) {
         g += `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)})">${[0, 72, 144, 216, 288].map((r) => `<ellipse cx="0" cy="-3.2" rx="2.4" ry="3.4" fill="#f6b6cb" transform="rotate(${r})"/>`).join('')}<circle r="1.8" fill="#f7d34a"/></g>`;
       }
     }
-    for (let i = 0; i < 10; i++) { const ang = (i / 10) * Math.PI * 2 + .3, d = cr * (.35 + (i % 3) * .18); fruitSlots.push({ x: ccx + Math.cos(ang) * d, y: ccy + Math.sin(ang) * d * .75 * sag + 4 }); }
+    // über die Krone verteilt; ein Baum soll nicht weniger tragen als der Busch davor
+    for (let i = 0; i < 60; i++) { const ang = i * 2.4 + .3, d = cr * .95 * Math.sqrt((i + .5) / 60); fruitSlots.push({ x: ccx + Math.cos(ang) * d, y: ccy + Math.sin(ang) * d * .85 * sag }); }
     top = ccy - cr * 1.05 * sag;
   }
 
-  /* Früchte = laufende Projekte */
-  fruits.slice(0, fruitSlots.length).forEach((fr, i) => {
-    const s = fruitSlots[i], r = 4.5 + fr.ripe * 5;
-    g += `<g><path d="M${s.x.toFixed(1)} ${(s.y - r - 3).toFixed(1)} l 0 3" stroke="#5b3a1e" stroke-width="1.5"/><circle cx="${s.x.toFixed(1)}" cy="${s.y.toFixed(1)}" r="${r.toFixed(1)}" fill="${fruitColor(fr.ripe)}" stroke="rgba(0,0,0,.15)" stroke-width="1"/><circle cx="${(s.x - r * .35).toFixed(1)}" cy="${(s.y - r * .35).toFixed(1)}" r="${(r * .25).toFixed(1)}" fill="rgba(255,255,255,.55)"/></g>`;
-  });
+  /* Früchte: erst die laufenden Projekte, dann so viele fertige (neueste zuerst), wie ohne Gedränge Platz haben */
+  const free = [], tight = [];
+  for (const q of fruitSlots) (free.every((o) => Math.hypot(o.x - q.x, o.y - q.y) > 21 && free.length < 16) ? free : tight).push(q);
+  const slots = [...free, ...tight], n = Math.min(slots.length, Math.max(free.length, fruits.filter((f) => !f.gold).length));
+  fruits.slice(0, n).sort((a, b) => (a.at || 0) - (b.at || 0)).forEach((fr, i) => { g += fruitG(fr.k, fr.ripe, slots[i].x, slots[i].y, fr.gold ? 9.5 : 5 + fr.ripe * 5, fr.gold); });
 
   const s = Math.min(1, (baseY - 10) / Math.max(1, baseY - top));
   const plant = `<g transform="translate(${cx} ${baseY}) scale(${s.toFixed(3)}) translate(${-cx} ${-baseY})">${g}</g>`;
@@ -841,7 +882,7 @@ async function harvestProjekt(it) {
   addLog({ title: it.title, emoji: it.emoji, kind: 'ernte', item_id: it.id, points: 60 });
   const mins = projMinutes(it.id);
   closeSheet(); buzz([40, 60, 40, 60, 90]);
-  celebrate(`<div class="big">🍎</div><h2>Geschafft!</h2><p><b>${esc(it.title)}</b> ist fertig.</p><p class="muted small" style="margin-top:6px">${fmtMin(mins)} investiert · +60 Punkte<br>Die Frucht liegt jetzt im Garten.</p><button class="btn block" style="margin-top:16px" onclick="closeCelebrate()">Stark 💪</button>`);
+  celebrate(`<div class="big">${FRUITS[fruitOf(it)].e}</div><h2>Geschafft!</h2><p><b>${esc(it.title)}</b> ist fertig.</p><p class="muted small" style="margin-top:6px">${fmtMin(mins)} investiert · +60 Punkte<br>Deine Frucht glänzt jetzt golden und liegt auch im Garten.</p><button class="btn block" style="margin-top:16px" onclick="closeCelebrate()">Stark 💪</button>`);
   leafRain('🍃');
 }
 async function toggleStep(it, idx) {
@@ -952,7 +993,9 @@ async function clearDoneNotifs() {
 let lastStageShown = null;
 function renderPlant(animate) {
   const pts = totalPoints(), st = stageOf(pts), fr = freshness();
-  const fruits = items.filter((i) => i.kind === 'projekt' && i.status === 'aktiv').map((i) => ({ ripe: projRipe(i) }));
+  const pr = items.filter((i) => i.kind === 'projekt'), fin = (i) => i.status === 'fertig';
+  const fruits = [...pr.filter((i) => i.status === 'aktiv').sort(byAge), ...pr.filter(fin).sort((a, b) => new Date(b.done_at) - new Date(a.done_at))]
+    .map((i) => ({ k: fruitOf(i), ripe: fin(i) ? 1 : projRipe(i), gold: fin(i), at: +new Date(i.created_at) }));
   $('plant').innerHTML = plantSVG({ p: st.p, fresh: fr.f, fruits, butterfly: streak() >= 7 });
   if (animate) { const s = $('plant').querySelector('svg'); s.classList.add('grow'); }
   $('p-stage').textContent = STAGES[st.i].n;
@@ -1020,7 +1063,7 @@ function renderHeute() {
   $('h-proj-wrap').classList.toggle('hidden', !projs.length);
   $('h-proj').innerHTML = projs.map((p) => {
     const today = tl.filter((l) => l.item_id === p.id).reduce((s, l) => s + (l.minutes || 0), 0);
-    return `<button class="pchip" onclick="openMinutes('${p.id}')"><span class="fruit-dot" style="background:${fruitColor(projRipe(p))}"></span><span style="text-align:left"><b>${p.emoji || ''} ${esc(p.title)}</b><small>${today ? 'heute ' + fmtMin(today) : '+ Zeit eintragen'}</small></span></button>`;
+    return `<button class="pchip" onclick="openMinutes('${p.id}')">${fruitIcon(p)}<span style="text-align:left"><b>${p.emoji || ''} ${esc(p.title)}</b><small>${today ? 'heute ' + fmtMin(today) : '+ Zeit eintragen'}</small></span></button>`;
   }).join('');
 
   // Log
@@ -1098,11 +1141,11 @@ function renderPlan() {
   $('plan-list').innerHTML = act.map((p) => {
     const m = projMinutes(p.id), ses = logs.filter((l) => l.item_id === p.id && l.minutes).length + (HITEM[p.id]?.sess || 0), r = projRipe(p);
     const steps = p.checklist || [], sd = steps.filter((x) => x.done).length;
-    return `<div class="pcard"><div class="head" onclick="openItem('${p.id}')"><span class="e">${p.emoji || '🌳'}</span><div class="main"><b>${esc(p.title)}${p.private ? ' 🔒' : ''}</b><div class="meta">${fmtMin(m)}${p.target_minutes ? ' von ' + fmtMin(p.target_minutes) : ''} · ${ses} mal dran${steps.length ? ` · ${sd}/${steps.length} Schritte` : ''}</div></div><span class="fruit-dot" style="background:${fruitColor(r)}"></span></div>
+    return `<div class="pcard"><div class="head" onclick="openItem('${p.id}')"><span class="e">${p.emoji || '🌳'}</span><div class="main"><b>${esc(p.title)}${p.private ? ' 🔒' : ''}</b><div class="meta">${fmtMin(m)}${p.target_minutes ? ' von ' + fmtMin(p.target_minutes) : ''} · ${ses} mal dran${steps.length ? ` · ${sd}/${steps.length} Schritte` : ''}</div></div>${fruitIcon(p, 30)}</div>
     <div class="bar"><i style="width:${r * 100}%"></i></div>${describeRemind(p) || whoText(p) ? `<div class="meta">${[describeRemind(p), whoText(p)].filter(Boolean).join(' · ')}</div>` : ''}
     <div class="actions"><button class="btn" onclick="openMinutes('${p.id}')">⏱️ Dran gearbeitet</button></div></div>`;
   }).join('') || `<div class="empty">Noch kein Projekt.<br>Tipp unten auf <b>+</b>.</div>`;
-  $('plan-done').innerHTML = done.length ? `<div class="sec-title">Fertig</div><div class="card" style="padding:4px 14px">${done.slice(0, 20).map((d) => `<div class="row" style="cursor:pointer" onclick="rowTap(event,'${d.id}')"><span class="e">🍎</span><div class="main"><b>${esc(d.title)}</b><small>${new Date(d.done_at).toLocaleDateString('de-DE')} · ${fmtMin(projMinutes(d.id))}</small></div><button class="icon-btn" onclick="reopenId('${d.id}')" aria-label="${esc(d.title)} wieder öffnen">↺</button></div>`).join('')}</div>` : '';
+  $('plan-done').innerHTML = done.length ? `<div class="sec-title">Fertig</div><div class="card" style="padding:4px 14px">${done.slice(0, 20).map((d) => `<div class="row" style="cursor:pointer" onclick="rowTap(event,'${d.id}')"><span class="e">${fruitIcon(d)}</span><div class="main"><b>${esc(d.title)}</b><small>${new Date(d.done_at).toLocaleDateString('de-DE')} · ${fmtMin(projMinutes(d.id))}</small></div><button class="icon-btn" onclick="reopenId('${d.id}')" aria-label="${esc(d.title)} wieder öffnen">↺</button></div>`).join('')}</div>` : '';
 }
 
 function weekRow(it, k, opts = {}) {
@@ -1194,7 +1237,7 @@ function renderGarten() {
   const mx = Math.max(1, ...days.map((d) => d.n)), mm = Math.max(30, ...days.map((d) => d.m));
   $('g-week').innerHTML = days.map((d) => `<div class="d"><div style="display:flex;gap:3px;align-items:flex-end;height:100px;width:100%;justify-content:center"><div class="b" style="height:${d.n / mx * 100}%" title="${d.n}"></div><div class="b p" style="height:${d.m / mm * 100}%"></div></div><small>${WD[(d.d.getDay() + 6) % 7]}</small></div>`).join('');
   const harv = items.filter((i) => i.kind === 'projekt' && i.status === 'fertig');
-  $('g-harvest').innerHTML = harv.length ? harv.map((h) => `<div class="jar" style="cursor:pointer" onclick="openItem('${h.id}')"><div class="f">🍎</div><b>${h.emoji || ''} ${esc(h.title)}</b><small>${fmtMin(projMinutes(h.id))}</small></div>`).join('') : '<div class="empty" style="grid-column:1/-1">Noch kein fertiges Projekt. Schließ eins ab, dann landet seine Frucht hier.</div>';
+  $('g-harvest').innerHTML = harv.length ? harv.map((h) => `<div class="jar" style="cursor:pointer" onclick="openItem('${h.id}')"><div class="f">${fruitIcon(h, 44)}</div><b>${h.emoji || ''} ${esc(h.title)}</b><small>${fmtMin(projMinutes(h.id))}</small></div>`).join('') : '<div class="empty" style="grid-column:1/-1">Noch kein fertiges Projekt. Schließ eins ab, dann landet seine Frucht hier.</div>';
   $('g-stages').innerHTML = STAGES.map((s, i) => `<span class="${i <= st.i ? 'on' : ''}">${i <= st.i ? '✓' : s.at} ${s.n}</span>`).join('');
   const da = items.filter((i) => i.kind === 'aufgabe' && i.status === 'fertig').sort((a, b) => new Date(b.done_at) - new Date(a.done_at));
   $('g-done').innerHTML = da.length ? da.slice(0, 30).map((d) => `<div class="row" style="cursor:pointer" onclick="rowTap(event,'${d.id}')"><span class="e">${d.emoji || '✅'}</span><div class="main"><b>${esc(d.title)}</b><small>${new Date(d.done_at).toLocaleDateString('de-DE')}</small></div></div>`).join('') : '<div class="empty">Noch keine</div>';
@@ -1334,7 +1377,7 @@ let introOpen = false, introPick = new Set();
 function openIntro(first) { introOpen = true; introPick = new Set(); $('intro').classList.remove('hidden'); introPage(0, first); syncNav(); }
 function closeIntro() { introOpen = false; $('intro').classList.add('hidden'); localStorage.setItem('spross_intro', USER?.id || '1'); syncNav(); }
 function introPage(n, first) {
-  const pic = (p, h) => plantSVG({ p, fresh: 1, fruits: p > 3 ? [{ ripe: 1 }, { ripe: .4 }] : [], butterfly: false }).replace('<svg ', `<svg height="${h}" aria-hidden="true" `);
+  const pic = (p, h) => plantSVG({ p, fresh: 1, fruits: p > 3 ? [{ k: 'apfel', ripe: 1 }, { k: 'orange', ripe: .5 }] : [], butterfly: false }).replace('<svg ', `<svg height="${h}" aria-hidden="true" `);
   const last = first ? 2 : 1, body = [
     `<div class="pic">${pic(0, 110)}${pic(1.6, 150)}${pic(4.4, 200)}</div><h2>Alles Erledigte zählt</h2><p>Jedes Abhaken gießt deine Pflanze. Mit den Punkten wächst sie vom Samen bis zum Prachtbaum.</p><p style="margin-top:10px">Pausen sind in Ordnung: Sie wird durstig, geht aber nie ein.</p>`,
     `<h2>Drei Arten von Einträgen</h2><p style="margin-bottom:14px">Mehr musst du dir nicht merken.</p><div class="three">${[['🔁', 'Alltag', 'Was oft vorkommt, z. B. Wäsche. Ein Tipp unter „Heute“ genügt.'], ['📌', 'Aufgabe', 'Einmal zu erledigen, z. B. Zahnarzt anrufen. Auf Wunsch mit Termin.'], ['🌳', 'Projekt', 'Dauert länger, z. B. Spanisch lernen. Du trägst Zeit ein, und eine Frucht reift an der Pflanze.']].map(([e, t, x]) => `<div class="type"><span class="e">${e}</span><span><b>${t}</b><small>${x}</small></span></div>`).join('')}</div>`,
@@ -1412,7 +1455,7 @@ function openMinutes(id) {
     const note = $('min-note').value.trim(), pts = minutePoints(p.id, m);
     addLog({ title: p.title + (note ? ' – ' + note : ''), emoji: p.emoji, kind: 'projekt', item_id: p.id, minutes: m, points: pts, note: note || null });
     closeSheet(); toast(`⏱️ ${fmtMin(m)} ${esc(p.title)} · ${pts ? '+' + pts : 'heute gibt es dafür keine Punkte mehr'}`);
-    const r = projRipe(p); if (r >= 1 && !p._ripeShown) { p._ripeShown = true; setTimeout(() => toast(`🍎 ${fmtMin(goalOf(p))} geschafft, die Frucht ist reif! Ist das Projekt fertig?`, 'Abschließen', () => harvestProjekt(p), 7000), 1500); }
+    const r = projRipe(p); if (r >= 1 && !p._ripeShown) { p._ripeShown = true; setTimeout(() => toast(`${FRUITS[fruitOf(p)].e} ${fmtMin(goalOf(p))} geschafft, die Frucht ist reif! Ist das Projekt fertig?`, 'Abschließen', () => harvestProjekt(p), 7000), 1500); }
   };
 }
 
@@ -1504,7 +1547,7 @@ function openQuickRemind(id, asOnce) {
 let draft = null;
 function openNew(kind, date, time) {
   const k = kind || (planKind === 'projekt' ? 'projekt' : planKind === 'ohne' ? 'aufgabe' : 'aufgabe');
-  draft = { private: false, assigned_to: null, kind: k, title: '', emoji: null, checklist: [], target_minutes: null, remind_type: date ? 'once' : 'none', remind_time: time || '18:00', remind_days: [], remind_date: date || todayKey(), remind_every: 7 };
+  draft = { private: false, assigned_to: null, kind: k, title: '', emoji: null, checklist: [], target_minutes: null, fruit: nextFruit(), remind_type: date ? 'once' : 'none', remind_time: time || '18:00', remind_days: [], remind_date: date || todayKey(), remind_every: 7 };
   renderEditor(true);
 }
 function openRoutineSheet() { openNew('routine'); }
@@ -1523,14 +1566,14 @@ function openItem(id) {
   ${describeRemind(it) || whoText(it) ? `<p class="muted small" style="margin:0 4px 12px;font-weight:700">${[describeRemind(it), whoText(it)].filter(Boolean).join(' · ')}</p>` : ''}
   ${isP && sessions.length ? `<div class="sec-title" style="margin-top:6px">Zuletzt dran</div><div class="card" style="padding:4px 14px">${sessions.map((l) => `<div class="row"><span class="e">⏱️</span><div class="main"><b>${fmtMin(l.minutes)}${l.note ? ' – ' + esc(l.note) : ''}</b><small>${new Date(l.logged_at).toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit' })}</small></div><span class="pts">+${l.points}</span></div>`).join('')}</div>` : ''}
   <div style="display:grid;gap:8px;margin-top:6px">
-    ${it.status === 'aktiv' ? (isP ? `<button class="btn block" onclick="harvestProjektId('${it.id}')">🍎 Projekt abschließen</button>` : `<button class="btn block" onclick="closeSheet();dueDone('${it.id}')">✓ Erledigt</button>`) : `<button class="btn ghost block" onclick="closeSheet();reopenId('${it.id}')">↺ Wieder öffnen</button>`}
+    ${it.status === 'aktiv' ? (isP ? `<button class="btn block" onclick="harvestProjektId('${it.id}')">${FRUITS[fruitOf(it)].e} Projekt abschließen</button>` : `<button class="btn block" onclick="closeSheet();dueDone('${it.id}')">✓ Erledigt</button>`) : `<button class="btn ghost block" onclick="closeSheet();reopenId('${it.id}')">↺ Wieder öffnen</button>`}
     ${on && !isP ? `<button class="btn ghost block" onclick="openQuickRemind('${it.id}')">📅 ${isUndated(it) ? 'Einplanen' : 'Tag und Uhrzeit ändern'}</button>` : ''}
     <button class="btn ghost block" onclick="editItem('${it.id}')">✏️ Bearbeiten</button>
   </div>`);
 }
 function toggleStepId(id, i, still) { const it = items.find((x) => x.id === id); if (it) toggleStep(it, i).then(() => { if (!still) openItem(id); }); }
 function harvestProjektId(id) { const it = items.find((x) => x.id === id); if (it) harvestProjekt(it); }
-function editItem(id) { const it = items.find((i) => i.id === id); draft = JSON.parse(JSON.stringify(it)); renderEditor(false); }
+function editItem(id) { const it = items.find((i) => i.id === id); draft = JSON.parse(JSON.stringify(it)); if (it.kind === 'projekt') draft.fruit = fruitOf(it); renderEditor(false); }
 
 function renderEditor(isNew, keep) {
   const d = draft;
@@ -1549,6 +1592,7 @@ function renderEditor(isNew, keep) {
   openSheet(`<h2>${isNew ? 'Neu anlegen' : 'Bearbeiten'}</h2>${typeHtml}
   <div class="field"><label>Titel</label><input type="text" id="ed-title" maxlength="80" value="${esc(d.title)}" placeholder="${ph}"></div>
   <div class="field"><label>Symbol</label><div class="emojis" id="ed-emoji">${EMOJIS.map((e) => `<button class="${d.emoji === e ? 'on' : ''}">${e}</button>`).join('')}</div></div>
+  ${d.kind === 'projekt' ? `<div class="field"><label>Frucht an der Pflanze</label><div class="emojis" id="ed-fruit">${FKEYS.map((k) => `<button data-f="${k}" aria-label="${FRUITS[k].n}" aria-pressed="${d.fruit === k}" class="${d.fruit === k ? 'on' : ''}">${FRUITS[k].e}</button>`).join('')}</div></div>` : ''}
   ${d.kind === 'projekt' ? `<div class="field"><label>Zeitziel in Stunden (optional)</label><input type="number" id="ed-target" inputmode="decimal" value="${d.target_minutes ? d.target_minutes / 60 : ''}" placeholder="z. B. 20"><p class="muted small" style="margin-top:6px">Ist das Ziel erreicht, ist die Frucht reif und Spross fragt, ob das Projekt fertig ist. Ohne Angabe passiert das nach 10 Stunden.</p></div>` : ''}
   ${d.kind !== 'routine' ? `<div class="field steps"><label>Schritte (optional)</label><div id="ed-steps">${steps.map((s, i) => `<div class="srow"><input type="text" class="field-in" data-i="${i}" value="${esc(s.t)}" style="border:2px solid var(--line);background:var(--card);border-radius:12px;padding:10px 12px;font-weight:600"><button class="icon-btn" data-del="${i}" aria-label="Schritt entfernen">✕</button></div>`).join('')}</div><button class="btn ghost" id="ed-addstep" style="padding:8px 12px;font-size:.88rem">+ Schritt</button></div>` : ''}
   <div class="field ${members.length < 2 && !d.private && !assignee(d) ? 'hidden' : ''}"><label>Für wen?</label><div class="pills" id="ed-who">${whoOpts.map(([v, n]) => `<button data-w="${v}" class="${whoSel() === v ? 'on' : ''}">${n}</button>`).join('')}</div><p class="small muted" style="margin-top:6px" id="ed-who-hint"></p></div>
@@ -1560,6 +1604,7 @@ function renderEditor(isNew, keep) {
   const syncSteps = () => { document.querySelectorAll('#ed-steps input').forEach((inp) => { d.checklist[+inp.dataset.i].t = inp.value; }); };
   document.querySelectorAll('.type').forEach((b) => b.onclick = () => { d.title = $('ed-title').value; syncSteps(); d.kind = b.dataset.k; renderEditor(true, true); });
   document.querySelectorAll('#ed-emoji button').forEach((b) => b.onclick = () => { d.emoji = d.emoji === b.textContent ? null : b.textContent; document.querySelectorAll('#ed-emoji button').forEach((x) => x.classList.toggle('on', x.textContent === d.emoji)); });
+  document.querySelectorAll('#ed-fruit button').forEach((b) => b.onclick = () => { d.fruit = b.dataset.f; document.querySelectorAll('#ed-fruit button').forEach((x) => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); }); });
   $('ed-title').oninput = () => { d.title = $('ed-title').value; if (!d.emoji && isNew) { const g = guessEmoji(d.title); document.querySelectorAll('#ed-emoji button').forEach((x) => x.classList.toggle('on', x.textContent === g)); d._guess = g; } };
   if ($('ed-addstep')) $('ed-addstep').onclick = () => { syncSteps(); d.title = $('ed-title').value; d.checklist.push({ t: '', done: false }); renderEditor(isNew, true); const ins = document.querySelectorAll('#ed-steps input'); ins[ins.length - 1]?.focus(); };
   document.querySelectorAll('[data-del]').forEach((b) => b.onclick = () => { syncSteps(); d.title = $('ed-title').value; d.checklist.splice(+b.dataset.del, 1); renderEditor(isNew, true); sheetDirty = true; });
@@ -1593,6 +1638,7 @@ function renderEditor(isNew, keep) {
       id: d.id, kind: d.kind, title, emoji: d.emoji || (d._guess && d._guess !== '✔️' ? d._guess : null),
       checklist: (d.checklist || []).filter((s) => s.t.trim()).map((s) => ({ ...s, t: s.t.trim() })),
       target_minutes: d.kind === 'projekt' && $('ed-target').value ? Math.round(+$('ed-target').value.replace(',', '.') * 60) : null,
+      ...(d.kind === 'projekt' ? { fruit: d.fruit } : {}),
       remind_type: d.remind_type,
       remind_time: $('ed-rtime')?.value || d.remind_time || null,
       remind_days: d.remind_type === 'weekly' ? d.remind_days : null,

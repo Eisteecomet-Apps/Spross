@@ -25,7 +25,7 @@ const press=async(l)=>{await l.evaluate(e=>e.scrollIntoView({block:'center'}));a
 const close=async()=>{await p.evaluate(()=>closeSheet());await w()};
 ok((await p.locator('#h-due').innerText()).includes('Blumen'),'Blumen heute dran');
 ok(await p.evaluate(()=>getComputedStyle(document.querySelector('#h-due b')).userSelect)==='none','nicht markierbar');
-ok(await p.evaluate(()=>getComputedStyle(document.querySelector('#free-in')).userSelect)==='text','Eingabefeld markierbar');
+ok(await p.evaluate(()=>{const f=document.querySelector('#free-in');f.focus();const u=getComputedStyle(f).userSelect;f.blur();return u})==='text','Eingabefeld beim Schreiben markierbar');
 await row('#h-due','Blumen').tap();await w();ok(await shown()===1,'Heute: Tippen öffnet');await close();
 await p.locator('nav [data-v=plan]').tap();
 for(const t of ['Couch','Blumen','Mikrowelle']){const l=row('#plan-list','x').page().locator('#plan-list .day:not(.past) .row',{hasText:t}).first();await l.tap();await w();ok(await shown()===1&&(await p.locator('#sheet h2').innerText()).includes(t),'Tippen '+t);if(t==='Blumen')await p.screenshot({path:'/tmp/spross_b1.png'});await close();await press(l);ok(await shown()===1,'Halten '+t);await close()}

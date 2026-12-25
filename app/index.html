@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Spross</title>
-<meta name="theme-color" content="#f4efe4">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#f4efe4">
 <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#17201a">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
@@ -18,6 +18,7 @@
 @font-face{font-family:'Nunito';font-display:swap;font-weight:200 1000;src:url(vendor/nunito-latin-wght-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
 @font-face{font-family:'Nunito';font-display:swap;font-weight:200 1000;src:url(vendor/nunito-latin-ext-wght-normal.woff2) format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
 :root{
+  color-scheme:light dark;
   --bg:#f4efe4; --card:#fffdf8; --card2:#f8f3e8; --line:#e6dccb; --ink:#2d3a2e; --muted:#62665a;
   --green:#4f9a45; --green-d:#36722f; --green-l:#e3f0d9; --sun:#f2b84b; --sun-l:#fdf0d4; --berry:#bd3531; --btn:#3a7d32; --btn-d:#285a22; --act:#f2b84b;
   --sky:#5b8fb9; --sky-l:#e2edf6; --shadow:0 2px 0 rgba(60,50,30,.06), 0 8px 24px rgba(60,50,30,.07);
@@ -33,7 +34,8 @@ html,body{background:var(--bg);color:var(--ink);font-family:'Nunito',system-ui,s
 body{min-height:100vh;padding-bottom:calc(84px + env(safe-area-inset-bottom))}
 /* Wie eine App: Text ist nicht markierbar, sonst öffnet Chrome beim Antippen/Halten die Google-Suche */
 body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
-input,textarea,#m-code{-webkit-user-select:text;user-select:text}
+/* Auch Felder erst, wenn man wirklich darin schreibt */
+input:focus,textarea:focus{-webkit-user-select:text;user-select:text}
 [data-lp]{cursor:pointer;touch-action:manipulation}
 .row[data-lp]:active{opacity:.7}
 button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
@@ -401,7 +403,7 @@ button[disabled]{opacity:.6;pointer-events:none}
     <div class="card">
       <p class="small" style="font-weight:700;margin-bottom:8px" id="m-code-t">Dein Einladungscode</p>
       <div style="display:flex;gap:10px;align-items:center">
-        <span id="m-code" class="serif" style="font-size:1.25rem;letter-spacing:.08em;flex:1;min-width:0"></span>
+        <span id="m-code" class="serif" title="Antippen zum Kopieren" style="cursor:pointer;font-size:1.25rem;letter-spacing:.08em;flex:1;min-width:0"></span>
         <button class="btn" id="m-share">Teilen</button>
       </div>
       <p class="small muted" style="margin-top:10px">Wer mitmachen will, öffnet die App, tippt auf „Konto erstellen“ und gibt diesen Code ein. Dann teilt ihr Pflanze, Alltag, Aufgaben, Projekte und Erinnerungen.</p>
@@ -513,7 +515,13 @@ function stageOf(pts) {
 }
 function todayLogs() { const k = todayKey(); return logs.filter((l) => dayKey(l.logged_at) === k); }
 function routinePoints(title) { const n = todayLogs().filter((l) => norm(l.title) === norm(title)).length; return n >= 3 ? 2 : 5; }
-const minutePoints = (m) => Math.min(40, Math.max(2, Math.round(m / 3)));
+/* Projektzeit eines Tages: bis 2 Std 10 Punkte je halbe Stunde, danach 5, ab 8 Std nichts mehr (höchstens 100) */
+const dayPoints = (m) => Math.max(2, Math.round(Math.min(m, 120) / 3 + Math.max(0, Math.min(m, 480) - 120) / 6));
+/* Zählt alle Einträge zusammen, die man heute zu diesem Projekt schon hat: Aufteilen bringt nicht mehr */
+function minutePoints(id, m) {
+  const mine = logs.filter((l) => l.item_id === id && l.minutes && l.user_id === USER.id && dayKey(l.logged_at) === todayKey());
+  return Math.max(0, dayPoints(mine.reduce((s, l) => s + l.minutes, m)) - mine.reduce((s, l) => s + l.points, 0));
+}
 
 function freshness() {
   if (!logs.length && !HIST.last) return { f: 1, txt: '🌱 Bereit zum Wachsen – trag was ein!' };
@@ -1288,8 +1296,11 @@ function closeSheet() {
   sheetOpen = false; sheetDirty = false; syncNav();
   for (const t of $('toast').children) if (t._msg === ASK) t.remove();
   $('sheet').style.transform = '';
+  // Markierter Text im geschlossenen Fenster würde Chromes Google-Suchleiste stehen lassen
+  if ($('sheet').contains(document.activeElement)) document.activeElement.blur();
+  getSelection()?.removeAllRanges();
   $('backdrop').classList.remove('show'); $('sheet').classList.remove('show');
-  setTimeout(() => { if (!sheetOpen) $('backdrop').classList.add('hidden'); }, 250);
+  setTimeout(() => { if (!sheetOpen) { $('backdrop').classList.add('hidden'); $('sheet-body').innerHTML = ''; } }, 250);
 }
 /* Danebentippen oder „Zurück“: Angefangenes nicht wortlos wegwerfen */
 function leaveSheet() {
@@ -1385,8 +1396,9 @@ function openMinutes(id) {
   const p = items.find((i) => i.id === id); if (!p) return;
   if (p.kind !== 'projekt') return openItem(id);
   openSheet(`<h2>${p.emoji || '🌳'} ${esc(p.title)}</h2><p class="muted small" style="margin:-8px 0 14px">Wie lange warst du heute dran?</p>
-  <div class="mins" id="mins">${[15, 30, 45, 60, 90, 120].map((m) => `<button data-m="${m}">${m < 60 ? m + ' Min' : String(m / 60).replace('.', ',') + ' Std'}</button>`).join('')}</div>
+  <div class="mins" id="mins">${[15, 30, 45, 60, 90, 120, 180, 300, 480].map((m) => `<button data-m="${m}">${m < 60 ? m + ' Min' : String(m / 60).replace('.', ',') + ' Std'}</button>`).join('')}</div>
   <div class="field" style="margin-top:12px"><label>Oder genau (Minuten)</label><input type="number" id="min-custom" inputmode="numeric" min="1" max="1440" placeholder="z. B. 25"></div>
+  <p class="muted small" style="margin:-4px 0 14px">Bis 2 Stunden am Tag gibt es 10 Punkte je halbe Stunde, danach 5. Ab 8 Stunden zählt nur noch die Zeit.</p>
   <div class="field"><label>Was hast du gemacht? (optional)</label><input type="text" id="min-note" maxlength="120" placeholder="z. B. Kapitel 3"></div>
   <button class="btn block" id="min-save">Eintragen</button>`);
   let sel = null;
@@ -1394,9 +1406,9 @@ function openMinutes(id) {
   $('min-save').onclick = () => {
     const own = $('min-custom').value, m = own ? Math.round(+own) : sel; if (!m && !own) return toast('Wähl eine Zeit');
     if (!(m >= 1 && m <= 1440)) return toast('Trag zwischen 1 und 1440 Minuten ein (ein Tag)');
-    const note = $('min-note').value.trim(), pts = minutePoints(m);
+    const note = $('min-note').value.trim(), pts = minutePoints(p.id, m);
     addLog({ title: p.title + (note ? ' – ' + note : ''), emoji: p.emoji, kind: 'projekt', item_id: p.id, minutes: m, points: pts, note: note || null });
-    closeSheet(); toast(`⏱️ ${fmtMin(m)} ${esc(p.title)} · +${pts}`);
+    closeSheet(); toast(`⏱️ ${fmtMin(m)} ${esc(p.title)} · ${pts ? '+' + pts : 'heute gibt es dafür keine Punkte mehr'}`);
     const r = projRipe(p); if (r >= 1 && !p._ripeShown) { p._ripeShown = true; setTimeout(() => toast('🍎 Die Frucht ist reif! Ist das Projekt fertig?', 'Abschließen', () => harvestProjekt(p), 7000), 1500); }
   };
 }
@@ -1712,6 +1724,7 @@ async function renderMehr() {
 $('m-push-btn').onclick = enablePush;
 $('m-vib').checked = vibOn();
 $('m-vib').onchange = () => { localStorage.setItem('pref_vib', $('m-vib').checked ? '1' : '0'); buzz(20); };
+$('m-code').onclick = async () => { try { await navigator.clipboard.writeText(HOUSE.invite_code); toast('Code kopiert'); } catch {} };
 $('m-intro').onclick = () => openIntro(false);
 $('m-share').onclick = async () => {
   const code = HOUSE?.invite_code; if (!code) return;

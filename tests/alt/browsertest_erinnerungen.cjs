@@ -1,0 +1,27 @@
+const {chromium}=require('/opt/node-tools/node_modules/playwright'.replace('/opt/node-tools/node_modules',require('child_process').execSync('npm root -g').toString().trim()));
+const fs=require('fs');const D='d0',S='5a';
+const now=+new Date('2026-12-24T08:41:00'),iso=(ms)=>new Date(ms).toISOString();const dk=d=>new Date(d).toLocaleDateString('sv-SE');
+const base={household_id:'h',status:'aktiv',checklist:[],private:false,assigned_to:null,done_reset_at:null,remind_type:'none',remind_time:null,remind_date:null,sort:0,created_at:iso(now-9e8),user_id:D,emoji:'🧹'};
+const it=(id,kind,title,o)=>({...base,id,kind,title,...o});
+const DB={items:[it('co','routine','Couch machen',{remind_type:'once',remind_date:'2026-12-23',remind_time:'10:00'}),it('bl','routine','Blumen gießen',{remind_type:'interval',remind_every:3,remind_date:'2026-12-18',remind_time:'18:00',next_remind_at:'2026-12-24T17:00:00Z'}),it('mi','aufgabe','Mikrowelle',{remind_type:'once',remind_date:'2026-12-25',remind_time:'12:00'}),it('kr','routine','Vitamine',{remind_type:'daily',remind_time:'20:00'}),it('we','routine','Müll',{remind_type:'weekly',remind_days:[4],remind_time:'09:00'}),it('fe','aufgabe','Fertig',{status:'fertig',done_at:iso(now-9e4),remind_type:'once',remind_date:'2026-12-24',remind_time:'07:00'})],
+logs:[{id:'x',household_id:'h',user_id:D,item_id:'bl',kind:'routine',title:'Blumen gießen',points:40,logged_at:'2026-12-21T17:00:00Z'}],
+members:[{household_id:'h',user_id:D,display_name:'Alex'},{household_id:'h',user_id:S,display_name:'Tom'}]};
+const mock=`window.supabase={createClient(){const T={spross_items:'items',spross_logs:'logs',spross_members:'members'};
+const q=(t)=>{let op='select',v,f=[],one=false;const o={select(){return o},order(){return o},limit(){return o},range(){return o},gte(){return o},lt(){return o},is(){return o},eq(a,b){f.push([a,b]);return o},single(){one=true;return o},maybeSingle(){one=true;return o},insert(x){op='ins';v=x;return o},upsert(x){op='ins';v=x;return o},update(x){op='upd';v=x;return o},delete(){op='del';return o},then(r,j){return window.__db(T[t]||t,op,v||null,f,one).then(r,j)}};return o};
+return {from:q,rpc:async(n)=>({data:n==='spross_ensure_household'?'h':n==='spross_history'?{}:0}),functions:{invoke:async()=>({data:{}})},auth:{getSession:async()=>({data:{session:{user:{id:window.__me,email:'x'}}}})}}}}`;
+const db=(t,op,v,f,one)=>{let a=DB[t]||(DB[t]=[]);const m=x=>f.every(([k,b])=>x[k]===b);let res;
+ if(op==='ins'){const i=a.findIndex(x=>x.id===v.id);if(i>=0)res=[Object.assign(a[i],v)];else{const n=t==='items'?{...base,...v,created_at:iso(Date.now())}:v;a.push(n);res=[n]}}
+ else if(op==='upd'){res=a.filter(m);res.forEach(x=>Object.assign(x,v))}else if(op==='del'){DB[t]=a.filter(x=>!m(x));res=[]}else res=a.filter(m);
+ return JSON.parse(JSON.stringify({data:one?res[0]||null:t==='logs'?[...res].sort((x,y)=>x.logged_at<y.logged_at?1:-1):res,error:null}))};
+(async()=>{const b=await chromium.launch();let bad=0;const ok=(c,m)=>{console.log(c?'ok  ':'FAIL',m);if(!c)bad++};
+const open=async(me)=>{const c=await b.newContext({viewport:{width:400,height:860},hasTouch:true,isMobile:true,locale:'de-DE',serviceWorkers:'block'});const p=await c.newPage();p.setDefaultTimeout(4000);p.on('pageerror',e=>ok(false,'pageerror '+e.message));
+ await p.exposeFunction('__db',db);await p.addInitScript(()=>{window.__N=[['bl','2026-12-24T07:00:00Z'],['kr','2026-12-24T07:00:00Z'],['mi','2026-12-24T07:00:00Z']].map(([id,t])=>({data:{itemId:id},timestamp:+new Date(t),closed:false,close(){this.closed=true}}));Object.defineProperty(navigator,'serviceWorker',{value:{register:async()=>{},addEventListener(){},ready:new Promise(()=>{}),getRegistration:async()=>({getNotifications:async()=>window.__N.filter(n=>!n.closed)})}})});await p.clock.install({time:new Date(now)});await p.addInitScript(`window.__me='${me}'`);
+ await p.route('**/*',r=>{const u=r.request().url();if(u.startsWith('http://x.test/')&&!/\.(js|woff2|json|png)$/.test(u))return r.fulfill({contentType:'text/html',body:fs.readFileSync(__dirname+'/../../app/index.html','utf8')});if(u.endsWith('config.js'))return r.fulfill({contentType:'text/javascript',body:"self.SPROSS_CONFIG={url:'http://srv.test',key:'k'}"});if(u.includes('supabase.min.js'))return r.fulfill({contentType:'text/javascript',body:mock});return r.abort()});
+ await p.goto('http://x.test/');await p.waitForTimeout(400);return p};
+const txt=(p,s)=>p.locator(s).innerText();
+const I=id=>DB.items.find(i=>i.id===id);const p=await open(D);const w=(n=500)=>p.waitForTimeout(n).then(()=>0);
+const cl=()=>p.evaluate(()=>window.__N.filter(n=>n.closed).map(n=>n.data.itemId).join());
+ok(await cl()==='','offene Erinnerungen bleiben');await p.evaluate(()=>logRoutineId('bl'));await w();ok(await cl()==='bl','Blumen weggeräumt: '+await cl());
+await p.evaluate(()=>completeAufgabeId('mi'));await w();ok(await cl()==='bl,mi','Aufgabe weggeräumt');
+DB.logs.push({id:'z',household_id:'h',user_id:S,item_id:'kr',kind:'routine',title:'Vitamine',points:5,logged_at:'2026-12-24T07:41:30Z'});await p.evaluate(async()=>{await loadAll();renderAll()});await w();ok(await cl()==='bl,kr,mi','vom Partner erledigt: '+await cl());
+console.log('bad',bad);await b.close()})();

@@ -34,7 +34,7 @@
         const k = t === 'spross_push_subs' ? 'endpoint' : 'id', old = rows.find((r) => r[k] === val[k]);
         if (old && op === 'ins') return { data: null, status: 409, error: { code: '23505', message: 'duplicate key' } };
         if (old) res = [Object.assign(old, val)]; else { const n = { ...(t === 'spross_items' ? itemBase() : {}), ...val }; rows.push(n); res = [n]; }
-      } else if (op === 'upd') { res = rows.filter(hit); res.forEach((r) => Object.assign(r, val)); }
+      } else if (op === 'upd') { res = rows.filter(hit); res.forEach((r) => { Object.assign(r, val); if (r.tree_id && r.status !== 'fertig' && t === 'spross_items') r.tree_id = null; }); }
       else if (op === 'del') { res = rows.filter(hit); DB[t] = rows.filter((r) => !res.includes(r)); }
       else res = rows.filter(hit);
       if (op !== 'select') D.save();
@@ -67,12 +67,31 @@
       const id = crypto.randomUUID(); DB.spross_households.push({ id, invite_code: id.slice(0, 6).toUpperCase() }); DB.spross_members.push({ household_id: id, user_id: u.id, display_name: null }); D.save(); return id;
     },
     spross_hidden_points: () => DB.spross_logs.filter((l) => l.private && l.user_id !== me()?.id && mine().includes(l.household_id)).reduce((s, l) => s + l.points, 0),
-    spross_history: (a) => history(a.p_before)
+    spross_history: (a) => history(a.p_before),
+    // wie in supabase/migrations/…_wald.sql
+    spross_forest: (a) => ({
+      base: DB.spross_logs.filter((l) => l.tree_id && mine().includes(l.household_id) && (l.logged_at < a.p_before || (l.private && l.user_id !== me()?.id))).reduce((s, l) => s + l.points, 0),
+      trees: (DB.spross_trees || []).filter((t) => mine().includes(t.household_id))
+    }),
+    spross_plant() {
+      const h = mine()[0], ls = DB.spross_logs.filter((l) => l.household_id === h && !l.tree_id), points = ls.reduce((s, l) => s + l.points, 0);
+      if (points < 3600) throw new Error('Der Baum ist noch nicht ausgewachsen');
+      const id = crypto.randomUUID(), started_at = ls.reduce((m, l) => (l.logged_at < m ? l.logged_at : m), ls[0].logged_at);
+      (DB.spross_trees = DB.spross_trees || []).push({ id, household_id: h, started_at, finished_at: new Date().toISOString(), points });
+      ls.forEach((l) => { l.tree_id = id; });
+      DB.spross_items.filter((i) => i.household_id === h && !i.tree_id && i.kind === 'projekt' && i.status === 'fertig').forEach((i) => { i.tree_id = id; });
+      D.save(); return id;
+    },
+    spross_unplant() {
+      const t = (DB.spross_trees || []).filter((x) => mine().includes(x.household_id)).pop();
+      if (!t || Date.now() - new Date(t.finished_at) > 7 * 864e5) throw new Error('Zurückholen geht nur eine Woche lang');
+      DB.spross_trees = DB.spross_trees.filter((x) => x !== t); [...DB.spross_logs, ...DB.spross_items].forEach((x) => { if (x.tree_id === t.id) x.tree_id = null; }); D.save();
+    }
   };
   const session = (u) => { const s = { user: { id: u.id, email: u.email } }; localStorage.setItem(AUTH, JSON.stringify(s)); return { data: { user: s.user, session: s }, error: null }; };
   D.client = {
     from,
-    async rpc(n, a) { await wait(); if (down()) return NET; D.calls.push(['rpc', n, copy(a)]); return rpcs[n] ? { data: rpcs[n](a || {}), error: null } : { data: null, error: { code: 'P0001', message: 'Code nicht gefunden' } }; },
+    async rpc(n, a) { await wait(); if (down()) return NET; D.calls.push(['rpc', n, copy(a)]); if (rpcs[n]) { try { return { data: rpcs[n](a || {}), error: null }; } catch (e) { return { data: null, error: { code: 'P0001', message: e.message } }; } } return { data: null, error: { code: 'P0001', message: 'Code nicht gefunden' } }; },
     functions: { invoke: async () => ({ data: {}, error: null }) },
     auth: {
       getSession: async () => ({ data: { session: me() ? { user: me() } : null }, error: null }),

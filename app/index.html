@@ -189,6 +189,13 @@ summary::-webkit-details-marker{display:none}
 .week .b.p{background:var(--sun)}
 .week small{font-weight:800;color:var(--muted);font-size:.72rem}
 .harvest{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.forest{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.forest button{background:linear-gradient(180deg,var(--sky-l) 0%,var(--card) 70%);border-radius:16px;box-shadow:var(--shadow);padding:8px 8px 12px;text-align:center;overflow:hidden}
+.forest svg{display:block;width:100%;height:auto}
+.forest b{display:block;font-size:.95rem}
+.tree-pic{max-width:300px;margin:0 auto}
+.tree-pic svg{display:block;width:100%;height:auto}
+.forest small{color:var(--muted);font-weight:700;font-size:.78rem}
 .jar{background:var(--card);border-radius:16px;box-shadow:var(--shadow);padding:12px 8px;text-align:center}
 .jar .f{font-size:1.8rem}
 .jar b{display:block;font-size:.8rem;line-height:1.2;margin-top:4px}
@@ -319,6 +326,7 @@ button[disabled]{opacity:.6;pointer-events:none}
       <div class="stage-row"><span class="stage-name" id="p-stage"></span><span class="muted small" id="p-pts"></span></div>
       <div class="bar"><i id="p-bar"></i></div>
       <div class="muted small" id="p-next"></div>
+      <button class="btn ghost block hidden" id="p-plant" style="margin:10px 0 4px" onclick="openPlant()">🌱 Neuen Spross pflanzen</button>
       <div class="fresh" id="p-fresh"></div>
       <div class="today-sum" id="h-sum"></div>
     </div>
@@ -376,10 +384,14 @@ button[disabled]{opacity:.6;pointer-events:none}
       <div class="week" id="g-week"></div>
       <p class="small muted" style="margin-top:8px"><span style="color:var(--green);font-weight:900">■</span> Einträge &nbsp; <span style="color:var(--sun);font-weight:900">■</span> Projekt-Minuten</p>
     </div>
+    <div id="g-forest-wrap" class="hidden">
+      <div class="sec-title" id="g-forest-t"></div>
+      <div class="forest" id="g-forest"></div>
+    </div>
     <div class="sec-title">Fertige Projekte</div>
     <div class="harvest" id="g-harvest"></div>
     <div class="sec-title">Wachstumsstufen</div>
-    <div class="card"><div class="stages" id="g-stages"></div></div>
+    <div class="card"><div class="stages" id="g-stages"></div><p class="small muted" style="margin-top:10px">Ab dem Prachtbaum kannst du einen neuen Spross pflanzen. Der fertige Baum zieht dann in den Wald um.</p></div>
     <div class="sec-title">Erledigte Aufgaben</div>
     <div class="card" style="padding:4px 14px" id="g-done"></div>
   </section>
@@ -508,6 +520,10 @@ const NOHIST = { cut: '', points: 0, count: 0, minutes: 0, last: null, days: {},
 let HIST = NOHIST, HITEM = {}, oldLogs = [];
 function setHist(h) { HIST = { ...NOHIST, ...(h || {}) }; HITEM = {}; for (const g of HIST.groups) if (g.item_id) HITEM[g.item_id] = g; }
 const totalPoints = () => HIDDEN + HIST.points + logs.reduce((s, l) => s + (l.points || 0), 0);
+/* Wald: fertige Bäume. Einträge mit tree_id gehören zu einem davon, alle anderen zur Pflanze, die gerade wächst */
+let FOREST = { base: 0, trees: [] };
+function setForest(f) { FOREST = { base: Number(f?.base) || 0, trees: f?.trees || [] }; }
+const treePoints = () => Math.max(0, totalPoints() - FOREST.base - logs.reduce((s, l) => s + (l.tree_id ? l.points || 0 : 0), 0));
 const dayCounts = () => { const c = { ...HIST.days }; for (const l of logs) { const k = dayKey(l.logged_at); c[k] = (c[k] || 0) + 1; } return c; };
 /* Gibt es einen Eintrag zu it, für den test zutrifft? Vom Älteren reicht der letzte, weil nur nach „seit wann“ gefragt wird. */
 const loggedSince = (it, test) => logs.some((l) => l.item_id === it.id && test(l)) || (!!HITEM[it.id] && test({ logged_at: HITEM[it.id].last }));
@@ -595,7 +611,7 @@ function fruitG(k, ripe, x, y, r, gold) {
 }
 const fruitIcon = (it, size = 26) => `<svg class="fruit-ic" width="${size}" height="${size}" viewBox="-15 -15 30 30" aria-hidden="true">${fruitG(fruitOf(it), it.status === 'fertig' ? 1 : projRipe(it), 0, 1, 10, it.status === 'fertig')}</svg>`;
 
-function plantSVG({ p, fresh, fruits, butterfly }) {
+function plantSVG({ p, fresh, fruits, butterfly, ground }) {
   const cx = 120, baseY = 204, wilt = 1 - fresh;
   const leafA = mixHex('5aae3e', 'a39a52', wilt * .9), leafB = mixHex('3f8f3a', '8a7f44', wilt * .9), leafC = mixHex('74c65a', 'b8ad6a', wilt * .9);
   const stemC = mixHex('4a8a3a', '8a7f44', wilt * .8);
@@ -677,6 +693,8 @@ function plantSVG({ p, fresh, fruits, butterfly }) {
   const plant = `<g transform="translate(${cx} ${baseY}) scale(${s.toFixed(3)}) translate(${-cx} ${-baseY})">${g}</g>`;
   const pot = `<path d="M84 206 L 156 206 L 148 256 Q 147 260 143 260 L 97 260 Q 93 260 92 256 Z" fill="#c8794a"/><path d="M92 222 L 148 222" stroke="rgba(0,0,0,.08)" stroke-width="5"/><rect x="78" y="196" width="84" height="14" rx="5" fill="#b0653a"/><ellipse cx="120" cy="198" rx="38" ry="5" fill="#5e3d22"/>`;
   const bf = butterfly ? `<g transform="translate(${cx + 46} ${Math.max(26, baseY - (baseY - top) * s + 4).toFixed(0)})"><g class="bfly"><ellipse class="w l" cx="-6" cy="0" rx="7" ry="9" fill="#f2b84b"/><ellipse class="w r" cx="6" cy="0" rx="7" ry="9" fill="#f2b84b"/><rect x="-1.2" y="-7" width="2.4" height="14" rx="1.2" fill="#3a2a1a"/></g></g>` : '';
+  // Im Wald steht der Baum in der Wiese statt im Topf
+  if (ground) return `<svg viewBox="0 0 240 216" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><ellipse cx="120" cy="205" rx="92" ry="10" fill="#7fb95f"/>${plant}</svg>`;
   return `<svg viewBox="0 0 240 270" xmlns="http://www.w3.org/2000/svg">${plant}${pot}${seed}${bf}</svg>`;
 }
 
@@ -752,7 +770,7 @@ function overlay() {
 }
 function saveCache() {
   if (!USER || !HH) return;
-  try { localStorage.setItem(CACHE, JSON.stringify({ uid: USER.id, hh: HH, house: HOUSE, hidden: HIDDEN, hist: HIST, items, logs, members })); } catch (e) { console.error(e); }
+  try { localStorage.setItem(CACHE, JSON.stringify({ uid: USER.id, hh: HH, house: HOUSE, hidden: HIDDEN, hist: HIST, forest: FOREST, items, logs, members })); } catch (e) { console.error(e); }
 }
 /* Symbol und Uhrzeit landen an vielen Stellen im HTML: Fremdes hier einmal entschärfen */
 const cleanMark = (s) => (s == null ? s : String(s).replace(/[<>&"'`]/g, '').slice(0, 16));
@@ -777,17 +795,18 @@ async function fetchAll(query) {
 }
 async function loadAll(tries = 3) {
   const at = seq, tk = todayKey(), cutDay = addDays(tk, -(isoDow(tk) - 1) - 7 * 11), cut = new Date(cutDay + 'T00:00').toISOString();
-  const [it, lg, mb, hs, hp, hi] = await Promise.all([
+  const [it, lg, mb, hs, hp, hi, fo] = await Promise.all([
     fetchAll(() => sb.from('spross_items').select('*', { count: 'exact' }).order('sort').order('created_at').order('id')),
     fetchAll(() => sb.from('spross_logs').select('*', { count: 'exact' }).gte('logged_at', cut).order('logged_at', { ascending: false }).order('id')),
     sb.from('spross_members').select('*'),
     sb.from('spross_households').select('*').eq('id', HH).maybeSingle(),
     sb.rpc('spross_hidden_points'),
-    sb.rpc('spross_history', { p_before: cut, p_tz: Intl.DateTimeFormat().resolvedOptions().timeZone || 'Europe/Berlin' })
+    sb.rpc('spross_history', { p_before: cut, p_tz: Intl.DateTimeFormat().resolvedOptions().timeZone || 'Europe/Berlin' }),
+    sb.rpc('spross_forest', { p_before: cut })
   ]);
-  if (it.error || lg.error || hi.error) { console.error(it.error || lg.error || hi.error); return false; }
+  if (it.error || lg.error || hi.error || fo.error) { console.error(it.error || lg.error || hi.error || fo.error); return false; }
   if (seq !== at && tries > 0) return loadAll(tries - 1); // währenddessen wurde etwas geändert
-  items = it.data.map(cleanItem); logs = lg.data.map(cleanLog); setHist({ ...hi.data, cut, cutDay });
+  items = it.data.map(cleanItem); logs = lg.data.map(cleanLog); setHist({ ...hi.data, cut, cutDay }); setForest(fo.data);
   if (!mb.error) members = mb.data.filter((m) => m.household_id === HH);
   if (hs.data) HOUSE = hs.data; if (!hp.error) HIDDEN = Number(hp.data) || 0;
   oldWeek = ''; overlay(); saveCache();
@@ -795,13 +814,13 @@ async function loadAll(tries = 3) {
 }
 
 function addLog({ title, kind = 'frei', item_id = null, emoji = null, minutes = null, points = 5, note = null }) {
-  const before = stageOf(totalPoints()).i;
+  const before = stageOf(treePoints()).i;
   const priv = !!(item_id && items.find((i) => i.id === item_id)?.private);
   const row = { id: uuid(), household_id: HH, user_id: USER.id, item_id, kind, title, emoji, minutes, points, note, private: priv, logged_at: new Date().toISOString() };
   logs.unshift(row);
   renderAll(); waterPlant(points); buzz(20);
   send({ t: 'ins', row }).then((r) => { if (r === 'no') { logs = logs.filter((l) => l.id !== row.id); renderAll(); toast('Der Eintrag konnte nicht gespeichert werden'); } });
-  const after = stageOf(totalPoints()).i;
+  const after = stageOf(treePoints()).i;
   if (after > before) setTimeout(() => celebrateStage(after), 900);
   return row;
 }
@@ -992,8 +1011,8 @@ async function clearDoneNotifs() {
 
 let lastStageShown = null;
 function renderPlant(animate) {
-  const pts = totalPoints(), st = stageOf(pts), fr = freshness();
-  const pr = items.filter((i) => i.kind === 'projekt'), fin = (i) => i.status === 'fertig';
+  const pts = treePoints(), st = stageOf(pts), fr = freshness();
+  const pr = items.filter((i) => i.kind === 'projekt' && !(i.status === 'fertig' && i.tree_id)), fin = (i) => i.status === 'fertig';
   const fruits = [...pr.filter((i) => i.status === 'aktiv').sort(byAge), ...pr.filter(fin).sort((a, b) => new Date(b.done_at) - new Date(a.done_at))]
     .map((i) => ({ k: fruitOf(i), ripe: fin(i) ? 1 : projRipe(i), gold: fin(i), at: +new Date(i.created_at) }));
   $('plant').innerHTML = plantSVG({ p: st.p, fresh: fr.f, fruits, butterfly: streak() >= 7 });
@@ -1002,6 +1021,7 @@ function renderPlant(animate) {
   $('p-pts').textContent = pts + ' Punkte';
   $('p-bar').style.width = (st.next ? st.frac * 100 : 100) + '%';
   $('p-next').textContent = st.next ? `Noch ${st.next.at - pts} Punkte bis ${st.next.n}` : 'Höchste Stufe erreicht 🌸';
+  $('p-plant').classList.toggle('hidden', !!st.next);
   $('p-fresh').textContent = fr.txt;
 }
 function waterPlant(pts) {
@@ -1229,7 +1249,7 @@ function completeAufgabeId(id) { const it = items.find((i) => i.id === id); if (
 function reopenId(id) { const it = items.find((i) => i.id === id); if (it) reopen(it); }
 
 function renderGarten() {
-  const pts = totalPoints(), st = stageOf(pts);
+  const pts = totalPoints(), st = stageOf(treePoints());
   const hours = logs.reduce((s, l) => s + (l.minutes || 0), HIST.minutes);
   $('g-stats').innerHTML = `<div class="stat tap" onclick="openStats('pts')"><b>${pts}</b><small>Punkte gesamt</small></div><div class="stat tap" onclick="openStats('count')"><b>${HIST.count + logs.length}</b><small>Einträge</small></div><div class="stat tap" onclick="openHeat()"><b>🔥 ${streak()}</b><small>Serie · Rekord ${bestStreak()}</small></div><div class="stat tap" onclick="openStats('min')"><b>${fmtMinShort(hours)}</b><small>in Projekte gesteckt</small></div>`;
   const days = [];
@@ -1238,6 +1258,9 @@ function renderGarten() {
   $('g-week').innerHTML = days.map((d) => `<div class="d"><div style="display:flex;gap:3px;align-items:flex-end;height:100px;width:100%;justify-content:center"><div class="b" style="height:${d.n / mx * 100}%" title="${d.n}"></div><div class="b p" style="height:${d.m / mm * 100}%"></div></div><small>${WD[(d.d.getDay() + 6) % 7]}</small></div>`).join('');
   const harv = items.filter((i) => i.kind === 'projekt' && i.status === 'fertig');
   $('g-harvest').innerHTML = harv.length ? harv.map((h) => `<div class="jar" style="cursor:pointer" onclick="openItem('${h.id}')"><div class="f">${fruitIcon(h, 44)}</div><b>${h.emoji || ''} ${esc(h.title)}</b><small>${fmtMin(projMinutes(h.id))}</small></div>`).join('') : '<div class="empty" style="grid-column:1/-1">Noch kein fertiges Projekt. Schließ eins ab, dann landet seine Frucht hier.</div>';
+  $('g-forest-wrap').classList.toggle('hidden', !FOREST.trees.length);
+  $('g-forest-t').textContent = members.length > 1 ? 'Euer Wald' : 'Dein Wald';
+  $('g-forest').innerHTML = FOREST.trees.map((t, i) => `<button onclick="openTree('${t.id}')">${treePic(t)}<b>Baum ${i + 1}</b><small>${treeSpan(t)}</small></button>`).join('');
   $('g-stages').innerHTML = STAGES.map((s, i) => `<span class="${i <= st.i ? 'on' : ''}">${i <= st.i ? '✓' : s.at} ${s.n}</span>`).join('');
   const da = items.filter((i) => i.kind === 'aufgabe' && i.status === 'fertig').sort((a, b) => new Date(b.done_at) - new Date(a.done_at));
   $('g-done').innerHTML = da.length ? da.slice(0, 30).map((d) => `<div class="row" style="cursor:pointer" onclick="rowTap(event,'${d.id}')"><span class="e">${d.emoji || '✅'}</span><div class="main"><b>${esc(d.title)}</b><small>${new Date(d.done_at).toLocaleDateString('de-DE')}</small></div></div>`).join('') : '<div class="empty">Noch keine</div>';
@@ -1422,9 +1445,52 @@ window.addEventListener('popstate', (e) => {
 function celebrate(html) { $('celebrate-box').innerHTML = html; $('celebrate').classList.add('show'); syncNav(); }
 function closeCelebrate() { $('celebrate').classList.remove('show'); syncNav(); }
 $('celebrate').onclick = (e) => { if (e.target.id === 'celebrate') closeCelebrate(); };
+/* ---------- Wald ---------- */
+const treeProjects = (t) => items.filter((i) => i.kind === 'projekt' && i.status === 'fertig' && i.tree_id === t.id).sort((a, b) => new Date(b.done_at) - new Date(a.done_at));
+const treePic = (t) => plantSVG({ p: stageOf(t.points).p, fresh: 1, butterfly: false, ground: true, fruits: treeProjects(t).map((i) => ({ k: fruitOf(i), ripe: 1, gold: true, at: +new Date(i.created_at) })) });
+function treeSpan(t) {
+  const f = (d) => new Date(d).toLocaleDateString('de-DE', { month: 'short', year: 'numeric' }), a = f(t.started_at), b = f(t.finished_at);
+  return a === b ? a : a + ' – ' + b;
+}
+function openPlant() {
+  const we = members.length > 1;
+  openSheet(`<h2>🌱 Neuen Spross pflanzen?</h2>
+  <p>${we ? 'Euer' : 'Dein'} Prachtbaum zieht mit seinen goldenen Früchten in den Wald um. Den findest du im Garten.</p>
+  <p class="muted small" style="margin:10px 0 16px">Der neue Spross beginnt bei 0 Punkten. Laufende Projekte wachsen an ihm weiter. Alle Einträge und ${we ? 'eure' : 'deine'} Gesamtpunkte bleiben erhalten.${we ? ' Das gilt für alle in eurem Haushalt.' : ''}</p>
+  <button class="btn block" id="pl-go">🌱 Pflanzen</button>
+  <button class="btn ghost block" style="margin-top:8px" onclick="closeSheet()">Baum noch behalten</button>`);
+  $('pl-go').onclick = () => busy($('pl-go'), 'Pflanzt …', async () => {
+    if (!await forestCall('spross_plant', 'Das ging nicht. Vielleicht hat schon jemand gepflanzt.')) return;
+    closeSheet(); show('heute'); buzz([40, 60, 40]); leafRain('🌱');
+    celebrate(`<div class="big">🌱</div><h2>Frisch gepflanzt!</h2><p>${we ? 'Euer' : 'Dein'} Baum steht jetzt im Wald. Hier wächst ein neuer Spross.</p><button class="btn block" style="margin-top:16px" onclick="closeCelebrate()">Los geht’s</button>`);
+  });
+}
+/* Pflanzen und Zurückholen gehen nur mit Internet, damit alle im Haushalt denselben Stand haben */
+async function forestCall(fn, refused) {
+  await Promise.race([flushOutbox(), new Promise((r) => setTimeout(r, 6000))]);
+  let r = { error: { message: 'offline' } };
+  if (navigator.onLine && !outbox.mine().length) { try { r = await sb.rpc(fn); } catch (e) { r = { error: e }; } }
+  if (r.error && !isRejected(r.error)) { console.error(r.error); toast('Dafür brauchst du Internet. Versuch es gleich nochmal.', null, null, 5000); return false; }
+  if (r.error) closeSheet();
+  await loadAll(); renderAll();
+  if (r.error) toast(refused, null, null, 5000);
+  return !r.error;
+}
+function openTree(id) {
+  const n = FOREST.trees.findIndex((t) => t.id === id), t = FOREST.trees[n]; if (!t) return;
+  const day = (d) => new Date(d).toLocaleDateString('de-DE'), pr = treeProjects(t);
+  const back = n === FOREST.trees.length - 1 && Date.now() - new Date(t.finished_at) < 7 * 864e5;
+  openSheet(`<h2>🌳 Baum ${n + 1}</h2>
+  <div class="tree-pic">${treePic(t)}</div>
+  <p class="muted small" style="text-align:center;margin:8px 0 14px;font-weight:700">Gewachsen vom ${day(t.started_at)} bis ${day(t.finished_at)} · ${t.points} Punkte</p>
+  <div class="sec-title">Projekte an diesem Baum</div>
+  ${pr.length ? `<div class="card" style="padding:4px 14px">${pr.map((d) => `<div class="row" style="cursor:pointer" onclick="openItem('${d.id}')"><span class="e">${fruitIcon(d)}</span><div class="main"><b>${esc(d.title)}</b><small>${day(d.done_at)} · ${fmtMin(projMinutes(d.id))}</small></div></div>`).join('')}</div>` : '<div class="empty">Keine fertigen Projekte, nur viele kleine Schritte.</div>'}
+  ${back ? '<button class="btn ghost block" id="tr-back" style="margin-top:8px">↺ Doch weiterwachsen lassen</button><p class="muted small" style="margin:8px 4px 0">Holt den Baum zurück. Was seitdem dazukam, zählt dann bei ihm mit. Das geht eine Woche lang.</p>' : ''}`);
+  if (back) $('tr-back').onclick = () => busy($('tr-back'), 'Holt zurück …', async () => { if (await forestCall('spross_unplant', 'Zurückholen geht nur eine Woche lang.')) { closeSheet(); show('heute'); toast('🌳 Der Baum wächst weiter'); } });
+}
 function celebrateStage(i) {
   buzz([40, 60, 40, 60, 90]);
-  celebrate(`<div class="big">${i >= 5 ? '🌳' : '🌿'}</div><h2>Gewachsen!</h2><p>Deine Pflanze ist jetzt:<br><b class="serif" style="font-size:1.3rem">${STAGES[i].n}</b></p><button class="btn block" style="margin-top:16px" onclick="closeCelebrate()">Weiter so 🌱</button>`);
+  celebrate(`<div class="big">${i >= 5 ? '🌳' : '🌿'}</div><h2>Gewachsen!</h2><p>Deine Pflanze ist jetzt:<br><b class="serif" style="font-size:1.3rem">${STAGES[i].n}</b></p>${i === STAGES.length - 1 ? '<p class="muted small" style="margin-top:8px">Größer wird er nicht. Wenn du magst, pflanzt du unter „Heute“ einen neuen Spross.</p>' : ''}<button class="btn block" style="margin-top:16px" onclick="closeCelebrate()">Weiter so 🌱</button>`);
   leafRain('🍃');
 }
 function leafRain(ch) {
@@ -1822,7 +1888,7 @@ async function logout() {
   })(), 8000);
   USER = null;
   await max(sb.auth.signOut({ scope: 'local' }));
-  HH = null; HOUSE = null; HIDDEN = 0; items = []; logs = []; members = []; oldLogs = []; setHist(null);
+  HH = null; HOUSE = null; HIDDEN = 0; items = []; logs = []; members = []; oldLogs = []; setHist(null); setForest(null);
   Object.keys(localStorage).filter((k) => k.startsWith('spross_')).forEach((k) => localStorage.removeItem(k));
 }
 
@@ -1862,7 +1928,7 @@ async function boot() {
   $('login').classList.add('hidden'); $('app').classList.remove('hidden');
   let c = null; try { c = JSON.parse(localStorage.getItem(CACHE) || 'null'); } catch {}
   // Zwischenspeicher nur nehmen, wenn er wirklich dieser Person gehört
-  if (c && c.uid === USER.id) { HH = c.hh; HOUSE = c.house; HIDDEN = c.hidden || 0; setHist(c.hist); items = c.items.map(cleanItem); logs = c.logs.map(cleanLog); members = c.members; overlay(); }
+  if (c && c.uid === USER.id) { HH = c.hh; HOUSE = c.house; HIDDEN = c.hidden || 0; setHist(c.hist); setForest(c.forest); items = c.items.map(cleanItem); logs = c.logs.map(cleanLog); members = c.members; overlay(); }
   else localStorage.removeItem(CACHE);
   renderAll();
   await connect();

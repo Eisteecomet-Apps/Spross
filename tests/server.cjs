@@ -113,6 +113,30 @@ const push = async (body, h = {}) => { const r = await fetch(BASE + '/functions/
     ok((await push({ action: 'note', kind: 'x' })).s === 401 && (await push({ action: 'note', kind: 'probe' }, { authorization: 'Bearer ' + token('lena') })).d.ok, 'Protokoll nur mit Anmeldung');
     ok((await push({ action: 'resub', old: 'gibtsnicht', sub: subOf('https://fcm.googleapis.com/x').sub })).d.ok === false, 'unbekanntes Abo lässt sich nicht übernehmen');
 
+    // ----- Wald -----
+    ok((await rest('eve', 'spross_trees')).s === 403 && (await rest(null, 'rpc/spross_forest?p_before=2030-01-01')).s === 401, 'Bäume gibt es nur über die Funktionen');
+    ok((await rest('eve', 'rpc/spross_plant', 'POST', {})).d.message?.includes('noch nicht ausgewachsen'), 'zu früh pflanzen lehnt der Server ab');
+    const sum = (w) => +sql(`select coalesce(sum(points),0) from spross_logs where household_id='${hh}' and ${w}`);
+    sql(`insert into spross_logs(household_id,user_id,title,points,private,logged_at) values ('${hh}','${ID.lena}','viel',2500,false,now()-interval '150 days'),('${hh}','${ID.lena}','heimlich',500,true,now()-interval '1 day')`);
+    const haus = (await rest('lena', 'spross_items', 'POST', item({ title: 'Haus', kind: 'projekt', status: 'fertig', done_at: new Date().toISOString() }))).d[0].id, buch = (await rest('lena', 'spross_items', 'POST', item({ title: 'Buch', kind: 'projekt' }))).d[0].id;
+    const before = sum('true'); await L.evaluate(() => connect(true)); await T.evaluate(() => connect(true));
+    ok(await L.evaluate(() => treePoints()) === before && await T.evaluate(() => treePoints()) === before, 'vorher zählen beide dieselben Punkte', [before, await T.evaluate(() => treePoints())]);
+    const both = await Promise.all(['lena', 'tom'].map((n) => rest(n, 'rpc/spross_plant', 'POST', {}))); ok(both.filter((x) => x.s === 200).length === 1 && sql('select count(*) from spross_trees') === '1', 'pflanzen zwei gleichzeitig, gibt es nur einen neuen Baum', both);
+    await L.evaluate(() => connect(true)); await T.evaluate(() => connect(true));
+    for (const [n, p] of [['Lena', L], ['Tom', T]]) ok(await p.evaluate(() => treePoints()) === 0 && await p.evaluate(() => totalPoints()) === before && await p.evaluate(() => FOREST.trees[0].points) === before, n + ': neuer Spross bei 0, Gesamtpunkte bleiben', [await p.evaluate(() => [treePoints(), totalPoints(), FOREST]), before]);
+    ok(sql(`select tree_id is not null from spross_items where id='${haus}'`) === 't' && sql(`select tree_id is null from spross_items where id='${buch}'`) === 't', 'fertige Projekte hängen am alten Baum, laufende ziehen mit um');
+    await rest('tom', 'spross_logs', 'POST', { household_id: hh, title: 'danach', points: 5 }); await L.evaluate(() => connect(true)); ok(await L.evaluate(() => treePoints()) === 5, 'Neues zählt für den neuen Spross');
+    await rest('lena', 'spross_items?id=eq.' + haus, 'PATCH', { status: 'aktiv', done_at: null }); ok(sql(`select tree_id is null from spross_items where id='${haus}'`) === 't', 'wieder geöffnetes Projekt wächst am neuen Spross');
+    await rest('tom', 'rpc/spross_unplant', 'POST', {}); await L.evaluate(() => connect(true)); ok(await L.evaluate(() => treePoints() === totalPoints() && !FOREST.trees.length) && await L.evaluate(() => treePoints()) === before + 5, 'zurückgeholt: alles zählt wieder zusammen');
+    await rest('lena', 'rpc/spross_plant', 'POST', {}); sql("update spross_trees set finished_at=now()-interval '8 days'"); ok((await rest('lena', 'rpc/spross_unplant', 'POST', {})).s === 400, 'nach einer Woche geht das nicht mehr');
+    // Eve bringt ihren eigenen Wald in einen anderen Haushalt mit
+    const eh = sql(`select household_id from spross_members where user_id='${ID.eve}'`);
+    sql(`insert into spross_logs(household_id,user_id,title,points) values ('${eh}','${ID.eve}','Eves Baum',4000)`); await rest('eve', 'rpc/spross_plant', 'POST', {});
+    const code2 = sql(`select invite_code from spross_households where id='${hh}'`), own = await L.evaluate(async () => { await connect(true); return treePoints(); });
+    await rest('eve', 'rpc/spross_join_household', 'POST', { p_code: code2 }); await L.evaluate(() => connect(true));
+    ok(await L.evaluate(() => FOREST.trees.length) === 2 && await L.evaluate(() => treePoints()) === own, 'zieht jemand mit eigenem Wald ein, kommt der Wald dazu und die gemeinsame Pflanze bleibt, wie sie ist', [own, await L.evaluate(() => [treePoints(), FOREST.trees.length])]);
+    sql(`delete from spross_members where user_id='${ID.eve}'`); await rest('eve', 'rpc/spross_ensure_household', 'POST', {});
+
     // ----- Haushalt verlassen, Konto löschen -----
     await rest('tom', 'spross_items', 'POST', { household_id: hh, kind: 'routine', title: 'Toms privat', private: true });
     const eveCode = sql(`select invite_code from spross_households h join spross_members m on m.household_id=h.id where m.user_id='${ID.eve}'`);

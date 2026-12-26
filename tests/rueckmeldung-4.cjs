@@ -1,0 +1,8 @@
+// Zeiteingabe zeigt vorab, was heute noch geht; Garten erklärt den neuen Spross
+const {chromium,serve,app,base,it,lg,ok,D,end}=require('./lib.cjs');(async()=>{const b=await chromium.launch(),srv=await serve();
+const open=async(min,pts=100)=>{const p=await app(b,srv,base([it('p','projekt','Spanisch'),it('q','projekt','Regal')],[lg('q','projekt','Regal',1000,{minutes:min,points:pts})]),{user:'u1'});await p.evaluate(()=>openMinutes('p'));await p.w();return p};
+let p=await open(1260);ok((await p.txt('#min-rest')).includes('noch 3 Std'),'21 Std eingetragen: Hinweis zeigt 3 Std');ok(await p.locator('#mins [data-m="480"]').isDisabled()&&await p.locator('#mins [data-m="300"]').isDisabled()&&await p.locator('#mins [data-m="180"]').isEnabled(),'nur passende Zeiten wählbar');await p.click('#mins [data-m="180"]');await p.click('#min-save');await p.w();ok(await p.db("logs2.filter(l=>l.item_id==='p')[0].minutes")===180,'3 Std lassen sich eintragen');
+await p.evaluate(()=>show('garten'));ok((await p.txt('#g-plant-hint')).includes('fehlen noch'),'Garten zeigt, wie weit es bis zum neuen Spross ist',await p.txt('#g-plant-hint'));await p.close();
+p=await open(1440);ok(await p.locator('#mins button:enabled').count()===0&&(await p.txt('#min-rest')).includes('Mehr hat'),'voller Tag');await p.close();
+p=await open(60,3700);ok(!await p.locator('#min-rest').count()&&await p.locator('#mins button:disabled').count()===0,'normaler Tag ohne Hinweis');await p.evaluate(()=>{closeSheet();closeCelebrate();show('garten')});await p.w();await p.click('#g-plant-hint button');await p.w();ok(await p.locator('#pl-go').isVisible(),'Pflanzen auch vom Garten aus');
+await b.close();srv.close();end()})();

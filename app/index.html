@@ -254,6 +254,7 @@ button[disabled]{opacity:.6;pointer-events:none}
 .steps .srow input{flex:1}
 .mins{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .mins button{padding:14px 4px;border-radius:14px;background:var(--card);border:2px solid var(--line);font-weight:800;font-size:1.05rem}
+.mins button:disabled{opacity:.35}
 .mins button.on{border-color:var(--green);background:var(--green-l);color:var(--green-d)}
 
 /* Toast */
@@ -393,7 +394,7 @@ button[disabled]{opacity:.6;pointer-events:none}
     <div class="sec-title">Fertige Projekte</div>
     <div class="harvest" id="g-harvest"></div>
     <div class="sec-title">Wachstumsstufen</div>
-    <div class="card"><div class="stages" id="g-stages"></div><p class="small muted" style="margin-top:10px">Ab dem Prachtbaum kannst du einen neuen Spross pflanzen. Der fertige Baum zieht dann in den Wald um.</p></div>
+    <div class="card"><div class="stages" id="g-stages"></div><div class="small muted" style="margin-top:10px" id="g-plant-hint"></div></div>
     <div class="sec-title">Erledigte Aufgaben</div>
     <div class="card" style="padding:4px 14px" id="g-done"></div>
   </section>
@@ -1416,6 +1417,10 @@ function renderGarten() {
   $('g-forest-t').textContent = members.length > 1 ? 'Euer Wald' : 'Dein Wald';
   $('g-forest').innerHTML = FOREST.trees.map((t, i) => `<button onclick="openTree('${t.id}')">${treePic(t)}<b>Baum ${i + 1}</b><small>${treeSpan(t)}</small></button>`).join('');
   $('g-stages').innerHTML = STAGES.map((s, i) => `<span class="${i <= st.i ? 'on' : ''}">${i <= st.i ? '✓' : s.at} ${s.n}</span>`).join('');
+  const miss = STAGES[STAGES.length - 1].at - treePoints();
+  $('g-plant-hint').innerHTML = miss > 0
+    ? `Beim Prachtbaum mit ${STAGES[STAGES.length - 1].at} Punkten kannst du einen neuen Spross pflanzen. Dein Baum zieht dann in den Wald um. Es fehlen noch ${miss} Punkte.`
+    : 'Dein Baum ist ausgewachsen. Wenn du magst, pflanz einen neuen Spross. <button class="btn ghost block" style="margin-top:10px" onclick="openPlant()">🌱 Neuen Spross pflanzen</button>';
   const da = items.filter((i) => i.kind === 'aufgabe' && i.status === 'fertig').sort((a, b) => new Date(b.done_at) - new Date(a.done_at));
   $('g-done').innerHTML = da.length ? da.slice(0, 30).map((d) => `<div class="row" style="cursor:pointer" onclick="rowTap(event,'${d.id}')"><span class="e">${d.emoji || '✅'}</span><div class="main"><b>${esc(d.title)}</b><small>${new Date(d.done_at).toLocaleDateString('de-DE')}</small></div></div>`).join('') : '<div class="empty">Noch keine</div>';
 }
@@ -1659,8 +1664,10 @@ function leafRain(ch) {
 function openMinutes(id) {
   const p = items.find((i) => i.id === id); if (!p) return;
   if (p.kind !== 'projekt') return openItem(id);
+  const rest = 1440 - myMinutesToday(); // ein Tag hat 24 Stunden, über alle Projekte zusammen
   openSheet(`<h2>${p.emoji || '🌳'} ${esc(p.title)}</h2><p class="muted small" style="margin:-8px 0 14px">Wie lange warst du heute dran?</p>
-  <div class="mins" id="mins">${[15, 30, 45, 60, 90, 120, 180, 300, 480].map((m) => `<button data-m="${m}">${m < 60 ? m + ' Min' : String(m / 60).replace('.', ',') + ' Std'}</button>`).join('')}</div>
+  <div class="mins" id="mins">${[15, 30, 45, 60, 90, 120, 180, 300, 480].map((m) => `<button data-m="${m}"${m > rest ? ' disabled' : ''}>${m < 60 ? m + ' Min' : String(m / 60).replace('.', ',') + ' Std'}</button>`).join('')}</div>
+  ${rest < 480 ? `<p class="small" id="min-rest" style="margin-top:10px">Du hast heute schon ${fmtMin(1440 - rest)} eingetragen, alle Projekte zusammen. ${rest > 0 ? `Es gehen noch ${fmtMin(rest)}.` : 'Mehr hat ein Tag nicht.'}</p>` : ''}
   <div class="field" style="margin-top:12px"><label>Oder genau (Minuten)</label><input type="number" id="min-custom" inputmode="numeric" min="1" max="1440" placeholder="z. B. 25"></div>
   <p class="muted small" style="margin:-4px 0 14px">Bis 2 Stunden am Tag gibt es 10 Punkte je halbe Stunde, danach 5. Ab 8 Stunden zählt nur noch die Zeit.</p>
   <div class="field"><label>Was hast du gemacht? (optional)</label><input type="text" id="min-note" maxlength="120" placeholder="z. B. Kapitel 3"></div>

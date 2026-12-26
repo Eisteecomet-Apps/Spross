@@ -16,7 +16,7 @@ const { chromium, serve, app, base, it, lg, ok, end, iso, now, D } = require('./
   ok((await plant(p)).startsWith('blaubeere*,orange*,birne*,kirsche'), 'Ändern geht, die anderen bleiben gleich', await plant(p));
   ok(await p.db("'fruit' in items2.find(i=>i.id==='p2')") === false, 'andere Projekte werden nicht angefasst');
   // abschließen
-  await p.evaluate(() => harvestProjektId('p4')); await p.w(700); ok((await p.innerText('#celebrate')).includes('🍒') && (await plant(p)).includes('kirsche*'), 'Abschließen: eigene Frucht, danach golden');
+  await p.evaluate(() => harvestProjektId('p4')); await p.w(700); ok(await p.locator('#celebrate .ic[data-e="🍒"]').count()===1 && (await plant(p)).includes('kirsche*'), 'Abschließen: eigene Frucht, danach golden');
   await p.screenshot({ path: '/tmp/spross_geschafft.png' });
   await p.evaluate(() => { closeCelebrate(); show('garten'); }); await p.w(500); ok(await p.evaluate(() => [...document.querySelectorAll('#g-harvest [data-fruit]')].map((g) => g.dataset.fruit).sort().join()) === 'birne,blaubeere,kirsche,orange', 'Garten zeigt die eigenen Früchte'); await p.locator('#g-harvest').scrollIntoViewIfNeeded(); await p.screenshot({ path: '/tmp/spross_garten.png' });
   await p.evaluate(() => { show('plan'); document.querySelector('#plan-seg [data-k=projekt]').click(); }); await p.w(300); await p.screenshot({ path: '/tmp/spross_projekte.png' });

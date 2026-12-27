@@ -116,7 +116,8 @@ h1,h2,.serif{font-family:'Fraunces',Georgia,serif;font-weight:700;letter-spacing
 .check,.icon-btn,.day-h .add,.sec-title button,.wk-today-btn{position:relative}
 .check::after{content:'';position:absolute;inset:-11.5px}
 .icon-btn::after{content:'';position:absolute;inset:-7px}
-.day-h .add::after{content:'';position:absolute;inset:-9px}
+.day-h .see{position:relative}
+.day-h .add::after,.day-h .see::after{content:'';position:absolute;inset:-9px}
 .sec-title button::after,.wk-today-btn::after{content:'';position:absolute;inset:-14px -10px}
 .row{display:flex;align-items:center;gap:12px;padding:11px 2px;border-bottom:1px solid var(--line)}
 .row:last-child{border-bottom:0}
@@ -140,7 +141,8 @@ h1,h2,.serif{font-family:'Fraunces',Georgia,serif;font-weight:700;letter-spacing
 .wk-today-btn{font-size:.8rem;font-weight:800;color:var(--green-d);padding:4px 10px;border-radius:99px;background:var(--green-l)}
 .day{background:var(--card);border-radius:18px;box-shadow:var(--shadow);margin-bottom:10px;padding:10px 14px 6px}
 .day.today{border:2px solid var(--green)}
-.day.past{opacity:.62}
+.day.past{opacity:.7;cursor:pointer}
+.day-h .see{width:30px;height:30px;color:var(--muted);font-weight:900;font-size:1.3rem;line-height:1}
 .day-h{display:flex;align-items:center;justify-content:space-between;padding:2px 0 4px}
 .day-h b{font-weight:800}
 .day-h small{color:var(--muted);font-weight:700;margin-left:6px}
@@ -349,6 +351,7 @@ button[disabled]{opacity:.6;pointer-events:none}
       <div class="card" style="padding:4px 14px" id="h-me"></div>
     </div>
 
+    <button class="btn ghost block hidden" id="h-late" style="margin-top:14px" onclick="openBack(addDays(todayKey(), -1))">Schon nach Mitternacht? Für gestern eintragen</button>
     <div class="sec-title">Schnell eintragen <button onclick="openRoutineSheet()">+ Alltag</button></div>
     <div class="quick" id="quick"></div>
     <form class="freelog" id="freelog">
@@ -361,7 +364,7 @@ button[disabled]{opacity:.6;pointer-events:none}
       <div class="pchips" id="h-proj"></div>
     </div>
 
-    <div class="sec-title">Heute geschafft</div>
+    <div class="sec-title">Heute geschafft <button onclick="openDay(addDays(todayKey(), -1))">Gestern nachtragen</button></div>
     <div class="card" style="padding:4px 14px" id="h-log"></div>
   </section>
 
@@ -476,6 +479,9 @@ const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xx
 const dayKey = (d) => { d = new Date(d); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 const todayKey = () => dayKey(new Date());
 const hhmm = (d) => new Date(d).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+/* Nachgetragenes bekommt die letzte Sekunde des Tages, denn die echte Uhrzeit kennt niemand mehr */
+const isBack = (l) => new Date(l.logged_at).toTimeString().startsWith('23:59:59');
+const logTime = (l) => (isBack(l) ? 'nachgetragen' : hhmm(l.logged_at));
 const fmtMin = (m) => { m = Math.round(m || 0); if (m < 60) return m + ' Min'; const h = Math.floor(m / 60), r = m % 60; return h + ' Std' + (r ? ' ' + r + ' Min' : ''); };
 const fmtMinShort = (m) => (m < 600 ? fmtMin(m) : Math.floor(m / 60) + ' Std'); // für schmale Kacheln
 const WD = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
@@ -525,7 +531,7 @@ function setHist(h) { HIST = { ...NOHIST, ...(h || {}) }; HITEM = {}; for (const
 const totalPoints = () => HIDDEN + HIST.points + logs.reduce((s, l) => s + (l.points || 0), 0);
 /* Wald: fertige Bäume. Einträge mit tree_id gehören zu einem davon, alle anderen zur Pflanze, die gerade wächst */
 let FOREST = { base: 0, trees: [] };
-function setForest(f) { FOREST = { base: Number(f?.base) || 0, trees: f?.trees || [] }; }
+function setForest(f) { FOREST = { base: Number(f?.base) || 0, trees: (f?.trees || []).map((t, i, a) => (i && t.started_at < a[i - 1].finished_at ? { ...t, started_at: a[i - 1].finished_at } : t)) }; }
 const treePoints = () => Math.max(0, totalPoints() - FOREST.base - logs.reduce((s, l) => s + (l.tree_id ? l.points || 0 : 0), 0));
 const dayCounts = () => { const c = { ...HIST.days }; for (const l of logs) { const k = dayKey(l.logged_at); c[k] = (c[k] || 0) + 1; } return c; };
 /* Gibt es einen Eintrag zu it, für den test zutrifft? Vom Älteren reicht der letzte, weil nur nach „seit wann“ gefragt wird. */
@@ -536,14 +542,15 @@ function stageOf(pts) {
   const frac = next ? (pts - STAGES[i].at) / (next.at - STAGES[i].at) : 1;
   return { i, frac, p: Math.min(STAGES.length - 1, i + (next ? frac : 0)), next };
 }
-function todayLogs() { const k = todayKey(); return logs.filter((l) => dayKey(l.logged_at) === k); }
-function routinePoints(title) { const n = todayLogs().filter((l) => norm(l.title) === norm(title)).length; return n >= 3 ? 2 : 5; }
-const myMinutesToday = () => logs.filter((l) => l.minutes && l.user_id === USER.id && dayKey(l.logged_at) === todayKey()).reduce((s, l) => s + l.minutes, 0);
+const dayLogs = (k) => (HIST.cut && k < HIST.cutDay ? oldLogs : logs).filter((l) => dayKey(l.logged_at) === k);
+const todayLogs = () => dayLogs(todayKey());
+function routinePoints(title, k = todayKey()) { const n = dayLogs(k).filter((l) => norm(l.title) === norm(title)).length; return n >= 3 ? 2 : 5; }
+const myMinutes = (k) => dayLogs(k).filter((l) => l.minutes && l.user_id === USER.id).reduce((s, l) => s + l.minutes, 0);
 /* Projektzeit eines Tages: bis 2 Std 10 Punkte je halbe Stunde, danach 5, ab 8 Std nichts mehr (höchstens 100) */
 const dayPoints = (m) => Math.max(2, Math.round(Math.min(m, 120) / 3 + Math.max(0, Math.min(m, 480) - 120) / 6));
-/* Zählt alle Einträge zusammen, die man heute zu diesem Projekt schon hat: Aufteilen bringt nicht mehr */
-function minutePoints(id, m) {
-  const mine = logs.filter((l) => l.item_id === id && l.minutes && l.user_id === USER.id && dayKey(l.logged_at) === todayKey());
+/* Zählt alle Einträge zusammen, die man an dem Tag zu diesem Projekt schon hat: Aufteilen bringt nicht mehr */
+function minutePoints(id, m, k = todayKey()) {
+  const mine = dayLogs(k).filter((l) => l.item_id === id && l.minutes && l.user_id === USER.id);
   return Math.max(0, dayPoints(mine.reduce((s, l) => s + l.minutes, m)) - mine.reduce((s, l) => s + l.points, 0));
 }
 
@@ -968,11 +975,11 @@ async function loadAll(tries = 3) {
   return true;
 }
 
-function addLog({ title, kind = 'frei', item_id = null, emoji = null, minutes = null, points = 5, note = null }) {
+function addLog({ title, kind = 'frei', item_id = null, emoji = null, minutes = null, points = 5, note = null, at = null }) {
   const before = stageOf(treePoints()).i;
   const priv = !!(item_id && items.find((i) => i.id === item_id)?.private);
-  const row = { id: uuid(), household_id: HH, user_id: USER.id, item_id, kind, title, emoji, minutes, points, note, private: priv, logged_at: new Date().toISOString() };
-  logs.unshift(row);
+  const row = { id: uuid(), household_id: HH, user_id: USER.id, item_id, kind, title, emoji, minutes, points, note, private: priv, logged_at: at || new Date().toISOString() };
+  logs.unshift(row); if (at) logs.sort((a, b) => new Date(b.logged_at) - new Date(a.logged_at));
   renderAll(); waterPlant(points); buzz(20);
   send({ t: 'ins', row }).then((r) => { if (r === 'no') { logs = logs.filter((l) => l.id !== row.id); renderAll(); toast('Der Eintrag konnte nicht gespeichert werden'); } });
   const after = stageOf(treePoints()).i;
@@ -1218,6 +1225,7 @@ function renderHeute() {
   $('h-me').innerHTML = fm.map((it) => `<div class="row" data-lp="${it.id}" onclick="rowTap(event,'${it.id}')"><button class="check" aria-label="${esc(it.title)} abhaken" onclick="dueDone('${it.id}')"></button><span class="e">${it.emoji || '📌'}</span><div class="main"><b>${esc(it.title)}</b><small>${[whoText(it), stepText(it), 'ohne Termin'].filter(Boolean).join(' · ')}</small></div><button class="icon-btn" onclick="openQuickRemind('${it.id}')" aria-label="Einplanen">📅</button></div>`).join('');
 
   // Schnellknöpfe
+  $('h-late').classList.toggle('hidden', new Date().getHours() >= 4);
   const tk = todayKey();
   const routines = items.filter((i) => i.kind === 'routine' && i.status === 'aktiv' && isMine(i)).map((i) => ({ i, u: usage(i) })).sort((a, b) => b.u - a.u || a.i.sort - b.i.sort);
   keepOrder(routines);
@@ -1245,7 +1253,7 @@ function renderHeute() {
   const multi = members.length > 1, redoShown = new Set(); // ↺ nur einmal je Aufgabe
   $('h-log').innerHTML = tl.length ? tl.map((l) => {
     const who = multi ? (members.find((m) => m.user_id === l.user_id)?.display_name || '') : '';
-    const sub = [hhmm(l.logged_at), l.minutes ? fmtMin(l.minutes) : '', ({ aufgabe: 'Aufgabe erledigt', ernte: 'Projekt fertig', schritt: 'Schritt' })[l.kind] || '', who ? 'von ' + esc(who) : ''].filter(Boolean).join(' · ');
+    const sub = [logTime(l), l.minutes ? fmtMin(l.minutes) : '', ({ aufgabe: 'Aufgabe erledigt', ernte: 'Projekt fertig', schritt: 'Schritt' })[l.kind] || '', who ? 'von ' + esc(who) : ''].filter(Boolean).join(' · ');
     return `<div class="row"><span class="e">${l.emoji || (l.kind === 'frei' ? '✔️' : '✓')}</span><div class="main"><b>${esc(l.title)}</b><small>${sub}</small></div><span class="pts">+${l.points}</span>${l.item_id && !redoShown.has(l.item_id) && redoShown.add(l.item_id) && canRedo(items.find((i) => i.id === l.item_id)) ? `<button class="icon-btn" onclick="reactivate('${l.item_id}')" aria-label="Nochmal aktivieren" title="Nochmal aktivieren">↺</button>` : ''}<button class="icon-btn" onclick="askDelete('${l.id}')" aria-label="${esc(l.title)} löschen">✕</button></div>`;
   }).join('') : '<div class="empty">Noch nichts eingetragen. Jede Kleinigkeit zählt 🌱</div>';
 }
@@ -1304,7 +1312,7 @@ const isUndated = (it) => it.remind_type === 'none' || (it.remind_type === 'once
 function renderPlan() {
   document.querySelectorAll('#plan-seg button').forEach((b) => b.classList.toggle('on', b.dataset.k === planKind));
   $('plan-hint').textContent = {
-    woche: 'Alles mit Datum oder festen Tagen. Tägliches steht nur unter „Heute“. Antippen zeigt Details, lange drücken ändert Tag und Uhrzeit. Mit + planst du direkt in einen Tag.',
+    woche: 'Alles mit Datum oder festen Tagen. Tägliches steht nur unter „Heute“. Mit + planst du direkt in einen Tag. Tipp auf einen vergangenen Tag, um zu sehen, was du geschafft hast, oder etwas nachzutragen.',
     ohne: 'Aufgaben ohne Termin und dein Alltag. Mit 📅 planst du sie in einen Tag ein.',
     projekt: 'Läuft über Wochen. Jede Minute, die du dran arbeitest, lässt die Frucht an deiner Pflanze reifen.'
   }[planKind];
@@ -1330,7 +1338,8 @@ function weekRow(it, k, opts = {}) {
   const sub = od ? `<small class="od-meta">${overdueText(it)}</small>` : (it.remind_type !== 'once' ? `<small>${describeRemind(it).replace('⏰ ', '🔁 ')}</small>` : (it.kind === 'aufgabe' ? `<small>${['Aufgabe', stepText(it)].filter(Boolean).join(' · ')}</small>` : ''));
   const who = whoText(it) ? `<small> ${whoText(it)}</small>` : '';
   const check = done ? (k === tk && canRedo(it) ? `<button class="check on" onclick="reactivate('${it.id}')" aria-label="Nochmal aktivieren">✓</button>` : `<span class="check on">✓</span>`) : (canCheck ? `<button class="check ${od ? 'od' : ''}" aria-label="${esc(it.title)} abhaken" onclick="dueDone('${it.id}')"></button>` : `<span class="check" aria-hidden="true" style="opacity:.35"></span>`);
-  return `<div class="row ${done ? 'done-row' : ''}" data-lp="${it.id}" onclick="rowTap(event,'${it.id}')">${check}<span class="e">${it.emoji || '•'}</span><div class="main"><b class="${od ? 'od-title' : ''}">${esc(it.title)}${it.private ? ' 🔒' : ''}</b>${sub}${who}</div>${od ? `<button class="icon-btn" onclick="openQuickRemind('${it.id}')" aria-label="Verschieben">📅</button>` : time}</div>`;
+  const tap = k < tk ? `data-day="${k}"` : `onclick="rowTap(event,'${it.id}')"`; // vergangene Tage öffnen als Ganzes
+  return `<div class="row ${done ? 'done-row' : ''}" data-lp="${it.id}" ${tap}>${check}<span class="e">${it.emoji || '•'}</span><div class="main"><b class="${od ? 'od-title' : ''}">${esc(it.title)}${it.private ? ' 🔒' : ''}</b>${sub}${who}</div>${od ? `<button class="icon-btn" onclick="openQuickRemind('${it.id}')" aria-label="Verschieben">📅</button>` : time}</div>`;
 }
 /* Wochen vor dem Stichtag erst laden, wenn man hinblättert */
 let oldWeek = '';
@@ -1361,7 +1370,9 @@ function renderWeek() {
     const od = isT ? overdueItems() : [];
     const rows = od.map((it) => weekRow(it, k, { od: true })).join('') + list.map((it) => weekRow(it, k)).join('');
     const open = list.filter((it) => !doneOn(it, k)).length + od.length;
-    html += `<div class="day ${isT ? 'today' : ''} ${past ? 'past' : ''}"><div class="day-h"><div><b>${isT ? 'Heute' : k === addDays(tk, 1) ? 'Morgen' : fmtDay(k, { weekday: 'long' })}</b><small>${fmtDay(k, { day: '2-digit', month: '2-digit' })}${open ? ' · ' + open + ' offen' : ''}</small></div>${past ? '' : `<button class="add" onclick="openDayAdd('${k}')" aria-label="Für diesen Tag planen">+</button>`}</div>${rows || '<div class="free">frei</div>'}</div>`;
+    const shown = new Set(list.map((it) => it.id)), more = past ? dayLogs(k).filter((l) => !shown.has(l.item_id)).length : 0;
+    const extra = more ? `<div class="free">✓ ${more}${rows ? ' weitere' : ''} geschafft</div>` : '';
+    html += `<div class="day ${isT ? 'today' : ''} ${past ? 'past' : ''}" ${past ? `onclick="openDay('${k}')"` : ''}><div class="day-h"><div><b>${isT ? 'Heute' : k === addDays(tk, 1) ? 'Morgen' : fmtDay(k, { weekday: 'long' })}</b><small>${fmtDay(k, { day: '2-digit', month: '2-digit' })}${open ? ' · ' + open + ' offen' : ''}</small></div>${past ? `<button class="see" aria-label="${fmtDay(k, { weekday: 'long' })} ansehen">›</button>` : `<button class="add" onclick="openDayAdd('${k}')" aria-label="Für diesen Tag planen">+</button>`}</div>${rows + extra || '<div class="free">frei</div>'}</div>`;
   }
   $('plan-list').innerHTML = html;
 }
@@ -1381,6 +1392,83 @@ function renderUndated() {
   $('plan-list').innerHTML = html;
   $('rout-box').ontoggle = (e) => { const o = e.target.open; if (!e.target.isConnected) return; localStorage.setItem('spross_rout_open', o ? '1' : '0'); $('rout-arrow').textContent = o ? '▴' : '▾'; };
   $('plan-done').innerHTML = doneA.length ? `<details style="margin-top:14px"><summary class="sec-title" style="cursor:pointer;list-style:none">✅ Erledigte Aufgaben (${doneA.length}) ▾</summary><div class="card" style="padding:4px 14px">${doneA.slice(0, 30).map((d) => `<div class="row" style="cursor:pointer" onclick="rowTap(event,'${d.id}')"><span class="e">${d.emoji || '✅'}</span><div class="main"><b>${esc(d.title)}</b><small>${new Date(d.done_at).toLocaleDateString('de-DE')}</small></div><button class="icon-btn" onclick="reopenId('${d.id}')" aria-label="${esc(d.title)} wieder öffnen">↺</button></div>`).join('')}</div></details>` : '';
+}
+/* ---------- Vergangene Tage ansehen und nachtragen ---------- */
+const BACK_DAYS = 7;
+const canBack = (k) => k < todayKey() && k >= addDays(todayKey(), -BACK_DAYS);
+const dayTitle = (k) => (k === addDays(todayKey(), -1) ? 'Gestern, ' : '') + fmtDay(k, { weekday: 'long', day: 'numeric', month: 'long' });
+/* Was an dem Tag dran war und nicht erledigt wurde */
+function missedOn(k) {
+  return items.filter((it) => it.status === 'aktiv' && isMine(it) && (it.remind_type === 'daily' ? k >= dayKey(it.created_at || 0) && !loggedOn(it, k) : occursOn(it, k) && !doneOn(it, k)))
+    .sort((a, b) => (a.remind_time || '99').localeCompare(b.remind_time || '99'));
+}
+function openDay(k) {
+  const ls = dayLogs(k).sort((a, b) => new Date(a.logged_at) - new Date(b.logged_at)), miss = missedOn(k), back = canBack(k);
+  const mins = ls.reduce((s, l) => s + (l.minutes || 0), 0), pts = ls.reduce((s, l) => s + (l.points || 0), 0);
+  openSheet(`<h2>${dayTitle(k)}</h2>
+  <p class="muted small" style="margin:-8px 0 14px;font-weight:700">${ls.length ? [ls.length + ' geschafft', mins ? fmtMin(mins) + ' Projektzeit' : '', '+' + pts + ' Punkte'].filter(Boolean).join(' · ') : 'An dem Tag ist nichts eingetragen.'}</p>
+  ${ls.length ? `<div class="card" style="padding:4px 14px">${ls.map((l) => {
+    const who = members.length > 1 ? members.find((m) => m.user_id === l.user_id)?.display_name : '';
+    return `<div class="row" style="cursor:pointer" onclick="openAgain(${l.item_id ? `'${l.item_id}'` : 'null'},'${k}','${l.id}')"><span class="e">${l.emoji || (l.kind === 'frei' ? '✔️' : '✓')}</span><div class="main"><b>${esc(l.title)}</b><small>${[logTime(l), l.minutes ? fmtMin(l.minutes) : '', ({ aufgabe: 'Aufgabe erledigt', ernte: 'Projekt fertig', schritt: 'Schritt' })[l.kind] || '', who ? 'von ' + esc(who) : ''].filter(Boolean).join(' · ')}</small></div><span class="pts">+${l.points}</span></div>`;
+  }).join('')}</div>` : ''}
+  ${miss.length ? `<div class="sec-title">Offen geblieben</div><div class="card" style="padding:4px 14px">${miss.map((it) => `<div class="row">${back ? `<button class="check" aria-label="${esc(it.title)} nachtragen" onclick="backItem('${it.id}','${k}')"></button>` : ''}<span class="e">${it.emoji || '•'}</span><div class="main"><b>${esc(it.title)}</b>${it.remind_time ? `<small>geplant ${it.remind_time}</small>` : ''}</div></div>`).join('')}</div>` : ''}
+  ${back ? `<button class="btn block" style="margin-top:6px" onclick="openBack('${k}')">＋ Etwas nachtragen</button>` : `<p class="muted small">Nachtragen geht für die letzten ${BACK_DAYS} Tage.</p>`}`);
+}
+/* Einen Eintrag von früher noch einmal benutzen */
+function openAgain(id, k, logId) {
+  const it = id && items.find((i) => i.id === id), l = logId && dayLogs(k).find((x) => x.id === logId); if (!it && !l) return;
+  const on = it?.status === 'aktiv', isP = it?.kind === 'projekt', known = !it && items.some((i) => i.kind === 'routine' && i.status === 'aktiv' && norm(i.title) === norm(l.title));
+  const b = (label, js, cls = 'ghost') => `<button class="btn ${cls} block" onclick="${js}">${label}</button>`;
+  const info = l ? [fmtDay(k), logTime(l), l.minutes ? fmtMin(l.minutes) : '', '+' + l.points + ' Punkte'].filter(Boolean).join(' · ') : fmtDay(k);
+  openSheet(`<h2>${(l || it).emoji || '✓'} ${esc((l || it).title)}</h2><p class="muted small" style="margin:-8px 0 14px;font-weight:700">${info}</p>
+  <div style="display:grid;gap:8px">
+    ${it && isP ? (on ? b('⏱️ Heute weitermachen', `openMinutes('${it.id}')`, '') : '') + b('Projekt ansehen', `openItem('${it.id}')`) : ''}
+    ${it && !isP ? b('↺ Heute nochmal machen', `closeSheet();againToday('${it.id}')`, '') + b('📅 Neu einplanen', `openQuickRemind('${it.id}')`) + b('✏️ Bearbeiten', `editItem('${it.id}')`) : ''}
+    ${!it && !known ? `<button class="btn block" id="ag-rout">📌 In den Alltag aufnehmen</button>` : ''}
+    ${l && k >= HIST.cutDay && l.user_id === USER.id ? b('Eintrag löschen', `closeSheet();askDelete('${l.id}')`, 'danger') : ''}
+    ${b('Zurück zum Tag', `openDay('${k}')`)}
+  </div>`);
+  if ($('ag-rout')) $('ag-rout').onclick = () => { closeSheet(); makeRoutineFrom(l.title); };
+}
+/* Steht danach unter „Heute dran“. Der alte Eintrag und seine Punkte bleiben */
+async function againToday(id) {
+  const it = items.find((i) => i.id === id); if (!it) return;
+  const now = new Date().toISOString(), patch = { status: 'aktiv', done_at: null, done_reset_at: now };
+  if (it.kind === 'aufgabe' || it.remind_type === 'once') Object.assign(patch, { remind_type: 'once', remind_date: todayKey(), remind_time: it.remind_time || '18:00', last_reminded_at: null });
+  const old = Object.fromEntries(Object.keys(patch).filter((f) => f !== 'last_reminded_at').map((f) => [f, it[f] ?? null]));
+  toast(`↺ ${esc(it.title)} steht jetzt unter „Heute“${isMine(it) ? '' : ' bei ' + esc(memberName(assignee(it)))}`, 'Rückgängig', () => patchItem(id, old));
+  await patchItem(id, patch);
+}
+function openBack(k) {
+  const act = items.filter((i) => i.status === 'aktiv' && isMine(i)), of = (kind) => act.filter((i) => i.kind === kind).sort((a, b) => usage(b) - usage(a));
+  const rout = of('routine'), proj = of('projekt'), auf = of('aufgabe'), ls = dayLogs(k);
+  openSheet(`<h2>Nachtragen</h2><p class="muted small" style="margin:-8px 0 14px;font-weight:700">Für ${dayTitle(k).replace('Gestern', 'gestern')}. Die Punkte zählen wie immer.</p>
+  ${rout.length ? `<div class="quick">${rout.map((i) => { const n = ls.filter((l) => l.item_id === i.id).length; return `<button class="qbtn ${n ? 'done-today' : ''}" onclick="backItem('${i.id}','${k}')">${n ? `<span class="n">${n}</span>` : ''}<span class="e">${i.emoji || '✔️'}</span><span class="t">${esc(i.title)}</span></button>`; }).join('')}</div>` : ''}
+  <form class="freelog" id="bk-form"><input id="bk-in" maxlength="80" aria-label="Was hast du sonst gemacht?" placeholder="Was hast du sonst gemacht?" autocomplete="off"><button class="btn" type="submit" aria-label="Eintragen">✓</button></form>
+  ${proj.length ? `<div class="sec-title">Projektzeit</div><div class="card" style="padding:4px 14px">${proj.map((p) => `<div class="row" style="cursor:pointer" onclick="openMinutes('${p.id}','${k}')"><span class="e">${fruitIcon(p)}</span><div class="main"><b>${esc(p.title)}</b></div><span class="muted">›</span></div>`).join('')}</div>` : ''}
+  ${auf.length ? `<div class="sec-title">Aufgabe erledigt</div><div class="card" style="padding:4px 14px">${auf.map((a) => `<div class="row"><button class="check" aria-label="${esc(a.title)} nachtragen" onclick="backItem('${a.id}','${k}')"></button><span class="e">${a.emoji || '📌'}</span><div class="main"><b>${esc(a.title)}</b></div></div>`).join('')}</div>` : ''}
+  <button class="btn ghost block" onclick="openDay('${k}')">Zurück zum Tag</button>`);
+  $('bk-form').onsubmit = (e) => {
+    e.preventDefault(); const title = $('bk-in').value.trim(); if (!title) return;
+    const same = rout.find((i) => norm(i.title) === norm(title)); if (same) return backItem(same.id, k);
+    backDone(k, { title }, addLog({ title, points: routinePoints(title, k), at: backAt(k) }));
+  };
+}
+const backAt = (k) => new Date(+new Date(k + 'T23:59:59') + Math.min(999, dayLogs(k).filter(isBack).length)).toISOString();
+function backItem(id, k) {
+  const it = items.find((i) => i.id === id); if (!it || it.status !== 'aktiv') return;
+  if (it.kind === 'projekt') return openMinutes(id, k);
+  const at = backAt(k), auf = it.kind === 'aufgabe';
+  if (auf) patchItem(id, { status: 'fertig', done_at: at });
+  backDone(k, it, addLog({ title: it.title, emoji: it.emoji, kind: it.kind, item_id: id, points: auf ? 30 : routinePoints(it.title, k), at }));
+}
+/* Nach dem Nachtragen sieht man den Tag mit dem neuen Eintrag */
+function backDone(k, it, l) {
+  openDay(k);
+  toast(`${it.emoji || '✓'} ${esc(it.title)} für ${k === addDays(todayKey(), -1) ? 'gestern' : fmtDay(k, { weekday: 'long' })} nachgetragen · +${l.points}`, 'Rückgängig', () => {
+    if (l.kind === 'aufgabe') reopenId(l.item_id); else deleteLog(l.id, true);
+    if (sheetOpen) openDay(k);
+  });
 }
 /* + an einem Tag: neu anlegen oder Vorhandenes einplanen */
 function openDayAdd(k) {
@@ -1493,7 +1581,7 @@ async function openStatItem(key) {
   <div class="stats" style="margin-bottom:12px"><div class="stat"><b>${g.n}×</b><small>erledigt</small></div><div class="stat"><b>+${g.pts}</b><small>Punkte</small></div>${isProj ? `<div class="stat"><b>${fmtMinShort(g.min)}</b><small>Zeit gesamt</small></div>` : ''}<div class="stat"><b>${(g.n / weeks).toFixed(1).replace('.', ',')}</b><small>pro Woche im Schnitt</small></div><div class="stat"><b style="font-size:1.1rem">${f(g.last)}</b><small>zuletzt</small></div>${!isProj ? `<div class="stat"><b style="font-size:1.1rem">${f(first)}</b><small>zum ersten Mal</small></div>` : ''}</div>
   <div class="card"><div class="small muted" style="font-weight:800;margin-bottom:8px">${isProj ? 'Minuten' : 'Anzahl'} pro Woche (letzte 8 Wochen)</div><div class="minibars">${wk.map((w) => `<div style="height:${w.v / wmax * 100}%;${isProj ? 'background:var(--sun)' : ''}" title="${w.v}"></div>`).join('')}</div><div class="small muted" style="display:flex;justify-content:space-between;margin-top:4px;font-weight:700"><span>${fmtDay(wk[0].a, { day: '2-digit', month: '2-digit' })}</span><span>diese Woche</span></div></div>
   <div class="sec-title" style="margin-top:6px">Verlauf</div>
-  <div class="card" style="padding:4px 14px">${ls.slice(0, 20).map((l) => `<div class="row"><span class="e">${l.minutes ? '⏱️' : '✓'}</span><div class="main"><b>${f(l.logged_at)}, ${hhmm(l.logged_at)}</b><small>${[l.minutes ? fmtMin(l.minutes) : '', l.note ? esc(l.note) : '', multi ? esc(members.find((m) => m.user_id === l.user_id)?.display_name || '') : ''].filter(Boolean).join(' · ')}</small></div><span class="pts">+${l.points}</span></div>`).join('')}</div>
+  <div class="card" style="padding:4px 14px">${ls.slice(0, 20).map((l) => `<div class="row"><span class="e">${l.minutes ? '⏱️' : '✓'}</span><div class="main"><b>${f(l.logged_at)}, ${logTime(l)}</b><small>${[l.minutes ? fmtMin(l.minutes) : '', l.note ? esc(l.note) : '', multi ? esc(members.find((m) => m.user_id === l.user_id)?.display_name || '') : ''].filter(Boolean).join(' · ')}</small></div><span class="pts">+${l.points}</span></div>`).join('')}</div>
   ${it ? `<button class="btn ghost block" onclick="openItem('${it.id}')">Zu den Details</button>` : ''}`);
 }
 function openHeat() {
@@ -1661,13 +1749,14 @@ function leafRain(ch) {
 }
 
 /* Minuten eintragen */
-function openMinutes(id) {
+function openMinutes(id, day) {
   const p = items.find((i) => i.id === id); if (!p) return;
   if (p.kind !== 'projekt') return openItem(id);
-  const rest = 1440 - myMinutesToday(); // ein Tag hat 24 Stunden, über alle Projekte zusammen
-  openSheet(`<h2>${p.emoji || '🌳'} ${esc(p.title)}</h2><p class="muted small" style="margin:-8px 0 14px">Wie lange warst du heute dran?</p>
+  const tk = todayKey(), k = day || tk, when = k === tk ? 'heute' : 'am ' + fmtDay(k, { weekday: 'long' });
+  const rest = 1440 - myMinutes(k); // ein Tag hat 24 Stunden, über alle Projekte zusammen
+  openSheet(`<h2>${p.emoji || '🌳'} ${esc(p.title)}</h2><p class="muted small" style="margin:-8px 0 14px">Wie lange warst du ${when} dran?</p>
   <div class="mins" id="mins">${[15, 30, 45, 60, 90, 120, 180, 300, 480].map((m) => `<button data-m="${m}"${m > rest ? ' disabled' : ''}>${m < 60 ? m + ' Min' : String(m / 60).replace('.', ',') + ' Std'}</button>`).join('')}</div>
-  ${rest < 480 ? `<p class="small" id="min-rest" style="margin-top:10px">Du hast heute schon ${fmtMin(1440 - rest)} eingetragen, alle Projekte zusammen. ${rest > 0 ? `Es gehen noch ${fmtMin(rest)}.` : 'Mehr hat ein Tag nicht.'}</p>` : ''}
+  ${rest < 480 ? `<p class="small" id="min-rest" style="margin-top:10px">Du hast ${when} schon ${fmtMin(1440 - rest)} eingetragen, alle Projekte zusammen. ${rest > 0 ? `Es gehen noch ${fmtMin(rest)}.` : 'Mehr hat ein Tag nicht.'}</p>` : ''}
   <div class="field" style="margin-top:12px"><label>Oder genau (Minuten)</label><input type="number" id="min-custom" inputmode="numeric" min="1" max="1440" placeholder="z. B. 25"></div>
   <p class="muted small" style="margin:-4px 0 14px">Bis 2 Stunden am Tag gibt es 10 Punkte je halbe Stunde, danach 5. Ab 8 Stunden zählt nur noch die Zeit.</p>
   <div class="field"><label>Was hast du gemacht? (optional)</label><input type="text" id="min-note" maxlength="120" placeholder="z. B. Kapitel 3"></div>
@@ -1677,11 +1766,11 @@ function openMinutes(id) {
   $('min-save').onclick = () => {
     const own = $('min-custom').value, m = own ? Math.round(+own) : sel; if (!m && !own) return toast('Wähl eine Zeit');
     if (!(m >= 1 && m <= 1440)) return toast('Trag zwischen 1 und 1440 Minuten ein (ein Tag)');
-    const left = 1440 - myMinutesToday();
-    if (m > left) return toast(left > 0 ? `Ein Tag hat nur 24 Stunden. Heute gehen noch ${fmtMin(left)}.` : 'Ein Tag hat nur 24 Stunden, und die sind für heute schon eingetragen.', null, null, 5000);
-    const note = $('min-note').value.trim(), pts = minutePoints(p.id, m);
-    addLog({ title: p.title + (note ? ' – ' + note : ''), emoji: p.emoji, kind: 'projekt', item_id: p.id, minutes: m, points: pts, note: note || null });
-    closeSheet(); toast(`⏱️ ${fmtMin(m)} ${esc(p.title)} · ${pts ? '+' + pts : 'heute gibt es dafür keine Punkte mehr'}`);
+    const left = 1440 - myMinutes(k);
+    if (m > left) return toast(left > 0 ? `Ein Tag hat nur 24 Stunden. Es gehen noch ${fmtMin(left)}.` : 'Ein Tag hat nur 24 Stunden, und die sind schon eingetragen.', null, null, 5000);
+    const note = $('min-note').value.trim(), pts = minutePoints(p.id, m, k);
+    const l = addLog({ at: k === tk ? null : backAt(k), title: p.title + (note ? ' – ' + note : ''), emoji: p.emoji, kind: 'projekt', item_id: p.id, minutes: m, points: pts, note: note || null });
+    if (k === tk) { closeSheet(); toast(`⏱️ ${fmtMin(m)} ${esc(p.title)} · ${pts ? '+' + pts : 'heute gibt es dafür keine Punkte mehr'}`); } else backDone(k, p, l);
     const r = projRipe(p); if (r >= 1 && !p._ripeShown) { p._ripeShown = true; setTimeout(() => toast(`${FRUITS[fruitOf(p)].e} ${fmtMin(goalOf(p))} geschafft, die Frucht ist reif! Ist das Projekt fertig?`, 'Abschließen', () => harvestProjekt(p), 7000), 1500); }
   };
 }
@@ -1705,7 +1794,7 @@ document.addEventListener('focusout', (e) => {
     stop(); swallow = false;
     const el = e.target.closest('[data-lp]'); if (!el || e.button) return;
     const id = el.dataset.lp; x = e.clientX; y = e.clientY;
-    timer = setTimeout(() => { timer = null; swallow = true; buzz(15); openSchedule(id); }, 480);
+    timer = setTimeout(() => { timer = null; swallow = true; buzz(15); if (el.dataset.day) openAgain(id, el.dataset.day); else openSchedule(id); }, 480);
   });
   document.addEventListener('pointermove', (e) => { if (timer && Math.hypot(e.clientX - x, e.clientY - y) > 10) stop(); });
   ['pointerup', 'pointercancel'].forEach((t) => document.addEventListener(t, stop));
@@ -1744,10 +1833,10 @@ function openQuickRemind(id, asOnce) {
   ${mode === 'weekly' ? `<div class="field"><label>Tage</label><div class="pills" id="qr-wd">${WD.map((w, i) => `<button data-d="${i + 1}" class="${selWd.includes(i + 1) ? 'on' : ''}">${w}</button>`).join('')}</div></div>` : ''}
   <div class="field"><label>Uhrzeit</label><div class="chips" id="qr-times">${['08:00', '12:00', '15:00', '18:00', '20:00'].map((t) => `<button data-t="${t}" class="${t === selTime ? 'on' : ''}">${t}</button>`).join('')}</div><label class="own-time"><span>Andere Uhrzeit</span><input type="time" id="qr-time" value="${selTime}"></label></div>
   <button class="btn block" id="qr-save">📅 ${mode === 'daily' || mode === 'weekly' ? 'Speichern' : move ? 'Ändern' : 'Einplanen'}</button>
-  ${it.kind === 'aufgabe' ? `<button class="btn ghost block" style="margin-top:8px" onclick="closeSheet();completeAufgabeId('${it.id}')">✓ Schon erledigt</button>` : ''}
+  ${it.kind === 'aufgabe' && it.status === 'aktiv' ? `<button class="btn ghost block" style="margin-top:8px" onclick="closeSheet();completeAufgabeId('${it.id}')">✓ Schon erledigt</button>` : ''}
   ${recurring && !asOnce ? `<button class="btn ghost block" style="margin-top:8px" onclick="openQuickRemind('${it.id}', true)">Einzelner Termin statt Wiederholung</button>` : ''}
   <button class="btn ghost block" style="margin-top:8px" onclick="openItem('${it.id}')">Zurück zu den Details</button>
-  ${it.remind_type !== 'none' ? `<button class="btn danger block" id="qr-off" style="margin-top:8px">${recurring ? 'Wiederholung entfernen' : 'Termin entfernen (ohne Datum)'}</button>` : ''}`);
+  ${it.remind_type !== 'none' && it.status === 'aktiv' ? `<button class="btn danger block" id="qr-off" style="margin-top:8px">${recurring ? 'Wiederholung entfernen' : 'Termin entfernen (ohne Datum)'}</button>` : ''}`);
   const markDays = () => document.querySelectorAll('#qr-days button').forEach((x) => x.classList.toggle('on', x.dataset.k === selDay));
   document.querySelectorAll('#qr-days button').forEach((b) => b.onclick = () => { selDay = b.dataset.k; $('qr-date').value = selDay; markDays(); });
   if ($('qr-date')) $('qr-date').onchange = () => { selDay = $('qr-date').value || selDay; markDays(); };
@@ -1760,9 +1849,10 @@ function openQuickRemind(id, asOnce) {
     if (selDay > addDays(tk, 3660)) return toast('So weit im Voraus geht es nicht (höchstens 10 Jahre)');
     const now = new Date().toISOString(), patch = { remind_time: selTime, last_reminded_at: null };
     if (mode === 'once') Object.assign(patch, { remind_type: 'once', remind_date: selDay, done_reset_at: now });
+    if (it.status === 'fertig') Object.assign(patch, { status: 'aktiv', done_at: null });
     if (mode === 'weekly') patch.remind_days = selWd;
     if (mode === 'interval') { patch.remind_date = selDay; if (selDay === tk && loggedOn(it, tk)) patch.done_reset_at = now; }
-    const undo = Object.fromEntries(['remind_type', 'remind_date', 'remind_time', 'remind_days', 'done_reset_at'].map((f) => [f, it[f] ?? null]));
+    const undo = Object.fromEntries(['remind_type', 'remind_date', 'remind_time', 'remind_days', 'done_reset_at', ...(it.status === 'fertig' ? ['status', 'done_at'] : [])].map((f) => [f, it[f] ?? null]));
     closeSheet();
     toast(`📅 ${esc(it.title)}: ${mode === 'daily' ? 'täglich' : mode === 'weekly' ? selWd.map((d) => WD[d - 1]).join(', ') : selDay === tk ? 'heute' : fmtDay(selDay)}, ${selTime}`, 'Rückgängig', () => patchItem(it.id, undo));
     await patchItem(it.id, patch);
@@ -1793,7 +1883,7 @@ function openItem(id) {
   ${describeRemind(it) || whoText(it) ? `<p class="muted small" style="margin:0 4px 12px;font-weight:700">${[describeRemind(it), whoText(it)].filter(Boolean).join(' · ')}</p>` : ''}
   ${isP && sessions.length ? `<div class="sec-title" style="margin-top:6px">Zuletzt dran</div><div class="card" style="padding:4px 14px">${sessions.map((l) => `<div class="row"><span class="e">⏱️</span><div class="main"><b>${fmtMin(l.minutes)}${l.note ? ' – ' + esc(l.note) : ''}</b><small>${new Date(l.logged_at).toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit' })}</small></div><span class="pts">+${l.points}</span></div>`).join('')}</div>` : ''}
   <div style="display:grid;gap:8px;margin-top:6px">
-    ${it.status === 'aktiv' ? (isP ? `<button class="btn block" onclick="harvestProjektId('${it.id}')">${FRUITS[fruitOf(it)].e} Projekt abschließen</button>` : `<button class="btn block" onclick="closeSheet();dueDone('${it.id}')">✓ Erledigt</button>`) : `<button class="btn ghost block" onclick="closeSheet();reopenId('${it.id}')">↺ Wieder öffnen</button>`}
+    ${it.status === 'aktiv' ? (isP ? `<button class="btn block" onclick="harvestProjektId('${it.id}')">${FRUITS[fruitOf(it)].e} Projekt abschließen</button>` : isR && loggedOn(it, todayKey()) ? `<button class="btn ghost block" onclick="closeSheet();dueDone('${it.id}')">＋ Heute noch einmal geschafft</button>` : isR && it.remind_type === 'once' && it.remind_date && isDoneOnce(it) ? `<button class="btn block" onclick="closeSheet();againToday('${it.id}')">↺ Heute nochmal machen</button>` : `<button class="btn block" onclick="closeSheet();dueDone('${it.id}')">✓ Erledigt</button>`) : `<button class="btn ghost block" onclick="closeSheet();reopenId('${it.id}')">↺ Wieder öffnen</button>`}
     ${on && !isP ? `<button class="btn ghost block" onclick="openQuickRemind('${it.id}')">📅 ${isUndated(it) ? 'Einplanen' : 'Tag und Uhrzeit ändern'}</button>` : ''}
     <button class="btn ghost block" onclick="editItem('${it.id}')">✏️ Bearbeiten</button>
   </div>`);

@@ -132,7 +132,7 @@ h1,h2,.serif{font-family:'Fraunces',Georgia,serif;font-weight:700;letter-spacing
 .check{width:30px;height:30px;border-radius:50%;border:2.5px solid var(--green);display:grid;place-items:center;flex:0 0 30px;color:#fff;font-weight:900}
 .check.on{background:var(--btn);border-color:var(--btn)}
 .od-card{border:2px solid var(--berry)}
-.od-title{color:var(--berry)!important}
+.od-title{color:var(--berry)!important;justify-content:flex-start;gap:6px}
 .od-meta{color:var(--berry)!important;font-weight:800!important}
 .check.od{border-color:var(--berry)}
 .wk-nav{display:flex;align-items:center;justify-content:space-between;margin:12px 2px 6px}
@@ -211,7 +211,7 @@ nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px
 nav button{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:.72rem;font-weight:800;color:var(--muted);padding:4px 14px;border-radius:12px}
 nav button .i svg{display:block;width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 nav button.on{color:var(--green-d)}
-nav button.on .i .f{fill:var(--green);fill-opacity:.28}
+nav button .i .f{fill-opacity:.0}nav button.on .i svg{stroke:none;filter:none}nav .col{display:none;font-size:22px;line-height:26px;height:26px}nav .col .ic{width:27px!important;height:26px!important}nav button.on .col{display:block}nav button.on .col+svg{display:none!important}nav .col .ic{fill:initial;stroke:none!important}
 .ic{display:inline-block;width:1.25em;height:1.25em;vertical-align:-.28em}
 .e>.ic{width:1.5em;height:1.5em;vertical-align:middle}
 nav .plus{padding:0;width:52px;height:52px;border-radius:50%;background:var(--btn);color:#fff;font-size:1.9rem;font-weight:400;line-height:1;justify-content:center;box-shadow:0 3px 0 var(--btn-d);flex:0 0 52px;align-self:center}
@@ -341,6 +341,11 @@ button[disabled]{opacity:.6;pointer-events:none}
       <div class="card od-card" style="padding:4px 14px" id="h-od"></div>
     </div>
 
+    <div id="h-past-wrap" class="hidden">
+      <div class="sec-title">🌙 Gestern vergessen?</div>
+      <div class="card" style="padding:4px 14px" id="h-past"></div>
+    </div>
+
     <div id="h-due-wrap">
       <div class="sec-title">Heute dran</div>
       <div class="card" style="padding:4px 14px" id="h-due"></div>
@@ -445,11 +450,11 @@ button[disabled]{opacity:.6;pointer-events:none}
   </section>
 
   <nav>
-    <button data-v="heute" class="on"><span class="i"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="f" d="M12 12.5C12 7 8 4.5 3 4.5C3 9.5 6.5 12.5 12 12.5ZM12 15.5C12 10.5 15.5 7.5 21 7.5C21 12.5 17.5 15.5 12 15.5Z"/><path d="M12 21V11"/></svg></span>Heute</button>
-    <button data-v="plan"><span class="i"><svg viewBox="0 0 24 24" aria-hidden="true"><rect class="f" x="3.5" y="5" width="17" height="16" rx="3.5"/><path d="M3.5 10H20.5M8 2.5V6M16 2.5V6M8.5 15.5L11 18L15.5 13"/></svg></span>Planen</button>
+    <button data-v="heute" class="on"><span class="i"><b class="col">🌱</b><svg viewBox="0 0 24 24" aria-hidden="true"><path class="f" d="M12 12.5C12 7 8 4.5 3 4.5C3 9.5 6.5 12.5 12 12.5ZM12 15.5C12 10.5 15.5 7.5 21 7.5C21 12.5 17.5 15.5 12 15.5Z"/><path d="M12 21V11"/></svg></span>Heute</button>
+    <button data-v="plan"><span class="i"><b class="col">📅</b><svg viewBox="0 0 24 24" aria-hidden="true"><rect class="f" x="3.5" y="5" width="17" height="16" rx="3.5"/><path d="M3.5 10H20.5M8 2.5V6M16 2.5V6M8.5 15.5L11 18L15.5 13"/></svg></span>Planen</button>
     <button class="plus" id="fab" aria-label="Neu anlegen">+</button>
-    <button data-v="garten"><span class="i"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="f" d="M7.5 16A4.5 4.5 0 0 1 5.6 7.7A6.5 6.5 0 0 1 18.4 7.7A4.5 4.5 0 0 1 16.5 16Z"/><path d="M12 21.5V11M12 15L15 12M8.5 21.5H15.5"/></svg></span>Garten</button>
-    <button data-v="mehr"><span class="i"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="f" d="M10.3 5.2L10.5 2.5L13.5 2.5L13.7 5.2L15.6 6.0L17.6 4.2L19.8 6.4L18.0 8.4L18.8 10.3L21.5 10.5L21.5 13.5L18.8 13.7L18.0 15.6L19.8 17.6L17.6 19.8L15.6 18.0L13.7 18.8L13.5 21.5L10.5 21.5L10.3 18.8L8.4 18.0L6.4 19.8L4.2 17.6L6.0 15.6L5.2 13.7L2.5 13.5L2.5 10.5L5.2 10.3L6.0 8.4L4.2 6.4L6.4 4.2L8.4 6.0Z"/><circle cx="12" cy="12" r="2.8"/></svg></span>Mehr</button>
+    <button data-v="garten"><span class="i"><b class="col">🌳</b><svg viewBox="0 0 24 24" aria-hidden="true"><path class="f" d="M7.5 16A4.5 4.5 0 0 1 5.6 7.7A6.5 6.5 0 0 1 18.4 7.7A4.5 4.5 0 0 1 16.5 16Z"/><path d="M12 21.5V11M12 15L15 12M8.5 21.5H15.5"/></svg></span>Garten</button>
+    <button data-v="mehr"><span class="i"><b class="col"><svg class="ic" viewBox="0 0 24 24" style="fill:#7d8b99;stroke:none"><path d="M10.3 5.2L10.5 2.5L13.5 2.5L13.7 5.2L15.6 6.0L17.6 4.2L19.8 6.4L18.0 8.4L18.8 10.3L21.5 10.5L21.5 13.5L18.8 13.7L18.0 15.6L19.8 17.6L17.6 19.8L15.6 18.0L13.7 18.8L13.5 21.5L10.5 21.5L10.3 18.8L8.4 18.0L6.4 19.8L4.2 17.6L6.0 15.6L5.2 13.7L2.5 13.5L2.5 10.5L5.2 10.3L6.0 8.4L4.2 6.4L6.4 4.2L8.4 6.0Z"/><circle cx="12" cy="12" r="3.4" style="fill:var(--card)"/></svg></b><svg viewBox="0 0 24 24" aria-hidden="true"><path class="f" d="M10.3 5.2L10.5 2.5L13.5 2.5L13.7 5.2L15.6 6.0L17.6 4.2L19.8 6.4L18.0 8.4L18.8 10.3L21.5 10.5L21.5 13.5L18.8 13.7L18.0 15.6L19.8 17.6L17.6 19.8L15.6 18.0L13.7 18.8L13.5 21.5L10.5 21.5L10.3 18.8L8.4 18.0L6.4 19.8L4.2 17.6L6.0 15.6L5.2 13.7L2.5 13.5L2.5 10.5L5.2 10.3L6.0 8.4L4.2 6.4L6.4 4.2L8.4 6.0Z"/><circle cx="12" cy="12" r="2.8"/></svg></span>Mehr</button>
   </nav>
 </div>
 
@@ -463,8 +468,13 @@ button[disabled]{opacity:.6;pointer-events:none}
 /* ============================================================
    SPROSS — alles erledigte zählt
    ============================================================ */
-const CFG = self.SPROSS_CONFIG || {}, DEMO = !CFG.url;
-const SUPABASE_URL = CFG.url || '', AUTH_KEY = 'spross_auth';
+/* Fehlt config.js (Netz weg beim Laden), lieber anhalten als mit leerer Vorschau starten */
+if (!self.SPROSS_CONFIG) {
+  document.body.innerHTML = '<div style="padding:30vh 24px;text-align:center;font-weight:700">Spross konnte nicht ganz geladen werden.<br><br><button class="btn" onclick="location.reload()">Nochmal versuchen</button></div>';
+  throw new Error('config.js fehlt');
+}
+const CFG = self.SPROSS_CONFIG, DEMO = !CFG.url;
+const SUPABASE_URL = CFG.url || '', AUTH_KEY = CFG.auth || 'spross_auth';
 const FN_URL = SUPABASE_URL + '/functions/v1/spross-push';
 const sb = DEMO ? window.__demo.client : window.supabase.createClient(SUPABASE_URL, CFG.key, { auth: { persistSession: true, autoRefreshToken: true, storageKey: AUTH_KEY } });
 
@@ -803,30 +813,10 @@ function plantSVG({ p, fresh, fruits, butterfly, ground }) {
       + `<path d="M${cx + tw * .15} ${baseY} C${cx + tw * .3} ${baseY - 18} ${cx + tw * .1} ${baseY - 34} ${cx + n1 * .2} ${j} L${cx + n1} ${j} C${cx + tw * .7} ${baseY - 22} ${cx + tw * .75} ${baseY - 8} ${cx + tw * 1.35} ${baseY}Z" fill="${barkD}"/>`
       + `<path d="M${cx - tw * .5} ${baseY - 6} Q${cx - tw * .42} ${baseY - 24} ${cx - tw * .3} ${baseY - bare - 2}" stroke="${barkL}" stroke-width="${(1.4 + k * .4).toFixed(1)}" fill="none" stroke-linecap="round"/>`;
     // Krone aus Laubballen: hinten dunkel, nach oben links heller. x, y, Größe im Verhältnis zur Krone
-    const balls = [
-      [deep, [[-.7, .36, .33], [-.24, .6, .33], [.26, .58, .34], [.71, .32, .33], [0, .1, .62], [.62, -.24, .35], [-.64, -.2, .35], [.02, -.58, .42]]],
-      [leafB, [[-.73, .24, .27], [.69, .2, .27], [-.27, .47, .28], [.23, .45, .28], [.55, -.33, .31], [-.6, -.28, .32], [0, -.02, .42], [-.02, -.66, .37]]],
-      [leafA, [[-.75, .14, .21], [.63, .09, .21], [-.31, .34, .23], [.18, .32, .22], [.49, -.42, .25], [-.64, -.38, .25], [-.04, -.12, .32], [-.06, -.74, .3]]],
-      [leafC, [[-.78, .05, .13], [.58, 0, .13], [-.35, .24, .14], [.13, .22, .13], [.44, -.5, .17], [-.67, -.47, .16], [-.1, -.24, .2], [-.11, -.83, .2]]]
-    ];
-    const leaf = 8.5 + k * 1.3, r1 = rng(11);
-    balls.forEach(([col, bs], n) => {
-      let d = '';
-      for (const [x, y, s] of bs) {
-        const bxx = ccx + x * W, by = ccy + y * H, rx = s * W, ry = s * (H * .6 + W * .3) * (n > 2 ? .85 : 1), m = Math.round((rx + ry) / leaf * 2.1);
-        d += `M${(bxx - rx).toFixed(1)} ${by.toFixed(1)}a${rx.toFixed(1)} ${ry.toFixed(1)} 0 1 0 ${(2 * rx).toFixed(1)} 0a${rx.toFixed(1)} ${ry.toFixed(1)} 0 1 0 ${(-2 * rx).toFixed(1)} 0Z`;
-        // Blätter am Rand, damit die Ballen nicht wie Kreise aussehen
-        for (let i = 0; i < m; i++) { const a = (i + r1() * .7) / m * Math.PI * 2, t = a + (r1() - .5) * 1.3 + wilt * .5; d += leafD(bxx + Math.cos(a) * rx * .9, by + Math.sin(a) * ry * .9, t, leaf * (.8 + r1() * .5), .48); }
-      }
-      g += `<path d="${d}" fill="${col}"/>`;
-    });
-    // einzelne helle Blätter im Licht, dunkle im Schatten
-    let lit = '', dim = '';
-    for (let i = 0; i < 46 + k * 14; i++) {
-      const a = i * 2.4, q = Math.sqrt((i + .5) / (46 + k * 14)) * .86, x = Math.cos(a) * q, y = Math.sin(a) * q, d = leafD(ccx + x * W, ccy + y * H, r1() * 6.28, leaf * (.75 + r1() * .4), .46);
-      if (x * .5 + y < -.12) lit += d; else if (x * .3 + y > .22) dim += d;
-    }
-    g += `<path d="${lit}" fill="${leafD1}" opacity=".75"/><path d="${dim}" fill="${deep}" opacity=".6"/>`;
+    const bA = dry('5aae3e','a39a52'), bB = dry('3f8f3a','8a7f44'), bC = dry('74c65a','b8ad6a');
+    const E = (x, y, a, b, c, o) => `<ellipse cx="${(ccx + x * W).toFixed(1)}" cy="${(ccy + y * H).toFixed(1)}" rx="${(a * W).toFixed(1)}" ry="${(b * H).toFixed(1)}" fill="${c}"${o ? ` opacity="${o}"` : ''}/>`;
+    for (const [x, y, a, b, c] of [[-.56, .34, .46, .52, bB], [.56, .32, .46, .52, bB], [0, .2, .6, .72, bB], [-.4, -.3, .44, .5, bA], [.4, -.32, .43, .5, bA], [-.12, .38, .42, .48, bA], [0, -.5, .4, .48, bC], [.24, .12, .34, .38, bC]]) g += E(x, y, a, b, c);
+    g += E(-.12, -.7, .17, .13, '#fff', .18) + E(-.5, -.45, .15, .12, '#fff', .13) + E(-.7, .16, .13, .1, '#fff', .1);
     const r2 = rng(42);
     if (p >= 6.5 && fresh > .5) {
       const nb = Math.min(26, 7 + Math.floor((p - 6.5) * 13));
@@ -1213,6 +1203,10 @@ function renderHeute() {
   const od = overdueItems().filter(isMine);
   $('h-od-wrap').classList.toggle('hidden', !od.length);
   $('h-od').innerHTML = od.map((it) => `<div class="row" data-lp="${it.id}" onclick="rowTap(event,'${it.id}')"><button class="check od" aria-label="${esc(it.title)} abhaken" onclick="dueDone('${it.id}')"></button><span class="e">${it.emoji || '•'}</span><div class="main"><b>${esc(it.title)}</b><small class="od-meta">${[overdueText(it), stepText(it), whoText(it)].filter(Boolean).join(' · ')}</small></div><button class="icon-btn" onclick="openQuickRemind('${it.id}')" aria-label="Verschieben">📅</button></div>`).join('');
+  // Gestern vergessen? Einmaliges steht schon unter „Überfällig“
+  const gk = addDays(todayKey(), -1), skip = skipped(), miss = missedOn(gk).filter((it) => it.remind_type !== 'once' && !skip.includes(it.id));
+  $('h-past-wrap').classList.toggle('hidden', !miss.length);
+  $('h-past').innerHTML = miss.map((it) => `<div class="row" data-lp="${it.id}" onclick="rowTap(event,'${it.id}')"><button class="check" aria-label="${esc(it.title)} für gestern abhaken" onclick="backItem('${it.id}','${gk}',true)"></button><span class="e">${it.emoji || '•'}</span><div class="main"><b>${esc(it.title)}</b><small>${['für gestern', it.remind_time || '', whoText(it)].filter(Boolean).join(' · ')}</small></div><button class="icon-btn" onclick="skipPast('${it.id}')" aria-label="${esc(it.title)} ausblenden">✕</button></div>`).join('');
   // Heute dran
   const due = dueToday();
   $('h-due-wrap').classList.toggle('hidden', !due.length);
@@ -1439,6 +1433,12 @@ async function againToday(id) {
   toast(`↺ ${esc(it.title)} steht jetzt unter „Heute“${isMine(it) ? '' : ' bei ' + esc(memberName(assignee(it)))}`, 'Rückgängig', () => patchItem(id, old));
   await patchItem(id, patch);
 }
+/* Unter „Gestern vergessen?“ ausgeblendet, gilt nur für den einen Tag */
+const skipped = () => { try { const s = JSON.parse(localStorage.getItem('spross_skip') || '{}'); return s.k === addDays(todayKey(), -1) ? s.ids : []; } catch { return []; } };
+function skipPast(id) {
+  const ids = skipped(), save = (a) => { localStorage.setItem('spross_skip', JSON.stringify({ k: addDays(todayKey(), -1), ids: a })); renderHeute(); };
+  save([...ids, id]); toast('Ausgeblendet', 'Rückgängig', () => save(ids));
+}
 function openBack(k) {
   const act = items.filter((i) => i.status === 'aktiv' && isMine(i)), of = (kind) => act.filter((i) => i.kind === kind).sort((a, b) => usage(b) - usage(a));
   const rout = of('routine'), proj = of('projekt'), auf = of('aufgabe'), ls = dayLogs(k);
@@ -1455,16 +1455,17 @@ function openBack(k) {
   };
 }
 const backAt = (k) => new Date(+new Date(k + 'T23:59:59') + Math.min(999, dayLogs(k).filter(isBack).length)).toISOString();
-function backItem(id, k) {
+/* stay: auf der Seite bleiben, statt den Tag zu öffnen */
+function backItem(id, k, stay) {
   const it = items.find((i) => i.id === id); if (!it || it.status !== 'aktiv') return;
   if (it.kind === 'projekt') return openMinutes(id, k);
   const at = backAt(k), auf = it.kind === 'aufgabe';
   if (auf) patchItem(id, { status: 'fertig', done_at: at });
-  backDone(k, it, addLog({ title: it.title, emoji: it.emoji, kind: it.kind, item_id: id, points: auf ? 30 : routinePoints(it.title, k), at }));
+  backDone(k, it, addLog({ title: it.title, emoji: it.emoji, kind: it.kind, item_id: id, points: auf ? 30 : routinePoints(it.title, k), at }), stay);
 }
 /* Nach dem Nachtragen sieht man den Tag mit dem neuen Eintrag */
-function backDone(k, it, l) {
-  openDay(k);
+function backDone(k, it, l, stay) {
+  if (!stay) openDay(k);
   toast(`${it.emoji || '✓'} ${esc(it.title)} für ${k === addDays(todayKey(), -1) ? 'gestern' : fmtDay(k, { weekday: 'long' })} nachgetragen · +${l.points}`, 'Rückgängig', () => {
     if (l.kind === 'aufgabe') reopenId(l.item_id); else deleteLog(l.id, true);
     if (sheetOpen) openDay(k);
@@ -2140,7 +2141,7 @@ async function logout() {
   USER = null;
   await max(sb.auth.signOut({ scope: 'local' }));
   HH = null; HOUSE = null; HIDDEN = 0; items = []; logs = []; members = []; oldLogs = []; setHist(null); setForest(null);
-  Object.keys(localStorage).filter((k) => k.startsWith('spross_')).forEach((k) => localStorage.removeItem(k));
+  Object.keys(localStorage).filter((k) => k.startsWith('spross_') || k.startsWith(AUTH_KEY)).forEach((k) => localStorage.removeItem(k));
 }
 
 /* Klick auf eine Benachrichtigung */
@@ -2177,6 +2178,8 @@ $('freelog').onsubmit = (e) => { e.preventDefault(); const v = $('free-in').valu
 /* ---------- Start ---------- */
 async function boot() {
   $('login').classList.add('hidden'); $('app').classList.remove('hidden');
+  // Wartendes aus sehr alten Ständen hat noch keine Kennung
+  if (outbox.all().some((o) => !o.op)) outbox.set(outbox.all().map((o) => (o.op ? o : { ...o, op: uuid(), uid: o.row?.user_id || USER.id })));
   let c = null; try { c = JSON.parse(localStorage.getItem(CACHE) || 'null'); } catch {}
   // Zwischenspeicher nur nehmen, wenn er wirklich dieser Person gehört
   if (c && c.uid === USER.id) { HH = c.hh; HOUSE = c.house; HIDDEN = c.hidden || 0; setHist(c.hist); setForest(c.forest); items = c.items.map(cleanItem); logs = c.logs.map(cleanLog); members = c.members; overlay(); }

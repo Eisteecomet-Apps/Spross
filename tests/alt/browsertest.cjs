@@ -37,12 +37,12 @@ await s.evaluate(()=>openQuickRemind('wc'));await s.locator('#qr-days button').f
 await s.locator('nav [data-v=heute]').click();ok((await txt(s,'#h-due')).includes('Toiletten'),'heute neu eingeplant');
 // Zuweisen
 const mk=async(kind,t,who,once)=>{await s.evaluate(k=>openNew(k),kind);await s.fill('#ed-title',t);await s.locator('#ed-who button',{hasText:who}).click();if(once)await s.locator('#ed-rt [data-k=once]').click();if(t==='Regal')await s.screenshot({path:'/tmp/spross_c.png'});await s.locator('#ed-save').click();await w(s)};
-await mk('aufgabe','Regal','Für Alex');await mk('aufgabe','Auto','Für Alex',true);await mk('routine','Geheim','Nur für mich');await mk('routine','Toiletten putzen','Für Alex');
+await mk('aufgabe','Regal','Für Alex');await mk('aufgabe','Auto','Für Alex',true);await mk('routine','Geheim','Privat');await mk('routine','Toiletten putzen','Für Alex');
 ok(DB.items.find(i=>i.title==='Regal').assigned_to===D,'assigned');ok(DB.items.filter(i=>i.title==='Toiletten putzen').length===2,'kein falsches Zusammenlegen');
 ok(!(await txt(s,'#v-heute')).includes('Auto'),'nicht bei Tom Heute');
 await s.locator('nav [data-v=plan]').click();ok((await txt(s,'.day.today')).includes('für Alex'),'Woche zeigt für Alex');await s.screenshot({path:'/tmp/spross_d.png'});
 let c=await open(D);ok((await txt(c,'#h-due')).includes('Auto'),'Alex Heute dran');let fm=await txt(c,'#h-me');ok(fm.includes('Regal')&&fm.includes('von Tom'),'Für dich: '+fm.replace(/\n/g,'|'));
 await c.screenshot({path:'/tmp/spross_e.png',fullPage:true});
-await c.evaluate(()=>editItem(items.find(i=>i.title==='Regal').id));let o=await txt(c,'#ed-who');ok(o.includes('Für mich')&&!o.includes('Nur für mich'),'Editor Alex: '+o.replace(/\n/g,'|'));await c.locator('#ed-save').click();await w(c);ok(DB.items.find(i=>i.title==='Regal').assigned_to===D,'bleibt zugewiesen');
+await c.evaluate(()=>editItem(items.find(i=>i.title==='Regal').id));let o=await txt(c,'#ed-who');ok(o.includes('Für mich')&&!o.includes('Privat'),'Editor Alex: '+o.replace(/\n/g,'|'));await c.locator('#ed-save').click();await w(c);ok(DB.items.find(i=>i.title==='Regal').assigned_to===D,'bleibt zugewiesen');
 await c.locator('#h-me .check').first().click();await w(c);ok(DB.items.find(i=>i.title==='Regal').status==='fertig','abgehakt');
 console.log('bad',bad);await b.close()})();
